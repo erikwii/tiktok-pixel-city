@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Pixel City · Simulator</title>
+<style>
+:root{color-scheme:dark}
+body{margin:0;background:#111318;color:#e9e7e2;font:14px/1.45 system-ui,-apple-system,sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid #2a2e37;flex-wrap:wrap}
+h1{font-size:17px;margin:0}
+a{color:#9cc3ff}
+main{display:grid;grid-template-columns:minmax(380px,1fr) minmax(340px,440px);gap:18px;padding:16px 18px}
+section{background:#1a1d24;border:1px solid #2c303a;border-radius:12px;padding:12px 14px;margin-bottom:14px}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:#9aa3b8;margin:0 0 10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+button{background:#262a33;color:#e9e7e2;border:1px solid #3a3f4b;border-radius:8px;padding:6px 10px;font:inherit;cursor:pointer}
+button:hover{background:#2f3440}
+button.on{background:#2f5a3a;border-color:#4b8f5c}
+button.warn{border-color:#8f4b4b}
+input,select{background:#0f1115;color:#e9e7e2;border:1px solid #3a3f4b;border-radius:8px;padding:6px 8px;font:inherit}
+.gifts{display:grid;grid-template-columns:auto repeat(5,1fr);gap:6px;align-items:center}
+.gifts button{font-size:12px;padding:5px 4px}
+.muted{color:#8f939c;font-size:12.5px}
+#status{font-size:12.5px;padding:3px 8px;border-radius:99px;background:#5a2a2a}
+#status.ok{background:#24543a}
+#log{height:300px;overflow:auto;font:12px/1.5 ui-monospace,Menlo,monospace;background:#0f1115;border-radius:8px;padding:8px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:13px}
+.kv b{color:#9aa3b8;font-weight:600}
+#users button{font-size:12px;padding:3px 8px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🏙 Pixel City · Simulator</h1>
+  <span id="status">terputus</span>
+  <a href="/" target="_blank">Buka renderer ↗</a>
+  <span class="muted">Event palsu dikirim ke server persis seperti event TikTok LIVE.</span>
+</header>
+<main>
+  <div>
+    <section>
+      <h2>Sesi</h2>
+      <div class="row">
+        <button id="live">▶️ Mulai LIVE</button>
+        <button id="bot">🤖 Bot penonton: mati</button>
+        <label class="muted">event/detik <input id="rate" type="range" min="0.5" max="20" step="0.5" value="3"> <span id="rateV">3</span></label>
+      </div>
+      <div class="row">
+        <button id="skip">⏭ Lewati cutscene</button>
+        <button id="mass10">👥 10 orang "bangun"</button>
+        <button id="mass40">👥 40 orang "bangun"</button>
+        <button id="reset" class="warn">♻️ Reset kota</button>
+      </div>
+    </section>
+    <section>
+      <h2>Penonton</h2>
+      <div class="row">
+        <label>@<input id="user" value="andi.p" size="14"></label>
+        <button id="rnd">🎲 nama acak</button>
+      </div>
+      <div class="row" id="users"></div>
+      <div class="row">
+        <button data-c="bangun">🏗 bangun</button>
+        <button id="like100">❤️ +100 like</button>
+        <button id="like10">❤️ +10 like</button>
+        <button id="follow">⭐ follow</button>
+        <button id="share">🚚 share</button>
+        <button id="join">👋 masuk live</button>
+      </div>
+      <div class="row">
+        <input id="chat" placeholder="komentar…" size="26"><button id="send">💬 kirim</button>
+      </div>
+      <div class="row">
+        <select id="paint"><option>merah</option><option>biru</option><option>hijau</option><option>kuning</option><option>ungu</option><option>pink</option><option>tosca</option><option>hitam</option><option>putih</option></select><button id="paintBtn">🎨 cat</button>
+        <input id="visit" placeholder="@teman" size="12"><button id="visitBtn">🏠 kunjungi</button>
+      </div>
+    </section>
+    <section>
+      <h2>Gift (tier × tema)</h2>
+      <div class="row"><label class="muted">jumlah combo <input id="repeat" type="number" min="1" max="99" value="1" style="width:60px"></label></div>
+      <div class="gifts" id="gifts"></div>
+    </section>
+  </div>
+  <div>
+    <section>
+      <h2>Kota</h2>
+      <div class="kv" id="city"></div>
+    </section>
+    <section>
+      <h2>Log</h2>
+      <div id="log"></div>
+    </section>
+  </div>
+</main>
+<script type="module" src="/build/sim.js"></script>
+</body>
+</html>

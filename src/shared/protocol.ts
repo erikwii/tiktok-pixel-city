@@ -1,0 +1,111 @@
+import type { Theme, Tier } from './config';
+
+export interface UserRef {
+  id: string;
+  /** TikTok @uniqueId */
+  name: string;
+  avatar?: string;
+}
+
+/** Normalized TikTok LIVE events (the adapter / simulator produce these). */
+export type LiveEvent =
+  | { type: 'comment'; user: UserRef; text: string }
+  | { type: 'like'; user: UserRef; count: number }
+  /** One finished gift (streaks already collapsed): `coins` is per gift, `repeat` the streak count. */
+  | { type: 'gift'; user: UserRef; giftId: string; giftName: string; coins: number; repeat: number }
+  | { type: 'follow'; user: UserRef }
+  | { type: 'share'; user: UserRef }
+  | { type: 'join'; user: UserRef };
+
+export interface GiftDef {
+  id: string;
+  name: string;
+  coins: number;
+  tier: Tier;
+  theme: Theme | null;
+}
+
+export interface HouseSnap {
+  lotId: string;
+  tier: Tier;
+  theme: Theme | null;
+}
+
+export interface HouseView extends HouseSnap {
+  id: string;
+  owner: UserRef;
+  paint: string | null;
+  followed: boolean;
+  remainingSec: number;
+  grace: boolean;
+  visitor: UserRef | null;
+}
+
+export interface SeatView {
+  user: UserRef;
+  coins: number;
+}
+
+export interface NpcView {
+  id: string;
+  user: UserRef;
+  kind: 'join' | 'share';
+  until: number;
+}
+
+export interface CityView {
+  serverNow: number;
+  live: boolean;
+  dayStart: number;
+  houses: HouseView[];
+  /** lots booked by a house that has not been revealed there yet */
+  reserved: { lotId: string; owner: UserRef }[];
+  waiting: number;
+  politics: { mayor: SeatView | null; vice: SeatView | null; dprd: SeatView | null; top: SeatView | null; speech: string | null };
+  goal: { index: number; id: string; name: string; icon: string; cur: number; max: number } | null;
+  built: string[];
+  queue: { build: UserRef[]; like: UserRef[]; buildTotal: number; likeTotal: number };
+  npcs: NpcView[];
+  gifts: GiftDef[];
+}
+
+export type CutsceneKind = 'build' | 'montage' | 'upgrade' | 'renov' | 'like' | 'random' | 'inaug' | 'share' | 'open' | 'idle';
+
+export interface CutsceneHouse {
+  houseId: string;
+  owner: UserRef;
+  before: HouseSnap | null;
+  after: HouseSnap;
+}
+
+export interface Cutscene {
+  id: number;
+  kind: CutsceneKind;
+  startedAt: number;
+  /** camera travel seconds before content starts */
+  travel: number;
+  /** content seconds */
+  dur: number;
+  houses: CutsceneHouse[];
+  comment: string | null;
+  gift: { name: string; tier: Tier; theme: Theme | null } | null;
+  mayor: SeatView | null;
+  prevMayor: SeatView | null;
+  facility: { id: string; name: string; icon: string; top: SeatView[] } | null;
+  sharer: UserRef | null;
+  timerLabel: string | null;
+}
+
+export type ServerMsg =
+  | { t: 'state'; city: CityView }
+  | { t: 'cutscene'; cs: Cutscene }
+  | { t: 'toast'; text: string; user?: UserRef }
+  | { t: 'log'; line: string };
+
+export type ClientMsg =
+  | { t: 'hello'; role: 'renderer' | 'sim' }
+  | { t: 'event'; ev: LiveEvent }
+  | { t: 'live'; on: boolean }
+  | { t: 'bot'; on: boolean; rate: number }
+  | { t: 'skip' }
+  | { t: 'reset' };
