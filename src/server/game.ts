@@ -1,7 +1,7 @@
 // Pixel City rules engine + camera director. Pure logic: time comes from `now()`,
 // output goes through `onMsg`, so it can be unit-tested and driven by the simulator.
 import {
-  CONFIG, FACILITIES, PAINTABLE, THEMES, TIERS, durationMs, tierForCoins,
+  CONFIG, FACILITIES, PAINTABLE, PAINTS, THEMES, TIERS, durationMs, tierForCoins,
   type LotZone, type Theme, type Tier,
 } from '../shared/config';
 import { CITY_CENTER, LOTS, LOT_BY_ID, lotCenter, type Lot } from '../shared/map';
@@ -33,6 +33,8 @@ export interface House {
   theme: Theme | null;
   savedTheme: Theme | null;
   paint: string | null;
+  /** paint the city currently shows; catches up with `paint` in a paint cutscene */
+  shownPaint: string | null;
   /** logical lot; null = waiting for a free lot */
   lotId: string | null;
   remainingMs: number;
@@ -52,12 +54,13 @@ type QItem =
   | (QBase & { kind: 'reveal'; houseId: string; reason: 'gift' | 'build' })
   | (QBase & { kind: 'like'; userId: string })
   | (QBase & { kind: 'share'; userId: string })
+  | (QBase & { kind: 'paint'; houseId: string })
   | (QBase & { kind: 'inaug' })
   | (QBase & { kind: 'open'; facilityId: string });
 type NewItem = QItem extends infer T ? (T extends QItem ? Omit<T, 'seq' | 'at'> : never) : never;
 
 /** GDD §3.1: 1 pelantikan · 2 gift (upgrade/renovasi) & peresmian · 3 like & share · 4 pembangunan · 5 acak */
-export const PRIO = { inaug: 1, gift: 2, open: 2, like: 3, share: 3, build: 4 } as const;
+export const PRIO = { inaug: 1, gift: 2, open: 2, like: 3, share: 3, paint: 3, build: 4 } as const;
 
 export interface GameOptions {
   now?: () => number;
@@ -66,6 +69,8 @@ export interface GameOptions {
 }
 
 const sameSnap = (a: HouseSnap, b: HouseSnap) => a.lotId === b.lotId && a.tier === b.tier && a.theme === b.theme;
+const paintName = (hex: string) => Object.entries(PAINTS).find(([, v]) => v === hex)?.[0] ?? hex;
+
 export const fmtTime = (ms: number) => {
   const s = Math.max(0, Math.ceil(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -186,6 +191,11 @@ export class Game {
         h.paint = cmd.hex;
         p.lastPaintAt = this.now();
         this.log(`@${p.user.name} cat ${cmd.color}`);
+        // Show the new colour in a short spotlight so viewers notice it; when the
+        // director is swamped (or the house is not on the map yet) apply it directly.
+        const busy = this.queue.length >= CONFIG.likeShortThreshold;
+        if (!h.display || busy) h.shownPaint = h.paint;
+        else if (!this.queue.some((q) => q.kind === 'paint' && q.houseId === h.id)) this.push({ kind: 'paint', prio: PRIO.paint, houseId: h.id });
         return;
       }
       case 'paintUnknown':
@@ -286,7 +296,7 @@ export class Game {
   private createHouse(p: Player, tier: Tier, theme: Theme | null): House {
     const lot = this.allocLot(TIERS[tier].zone, CITY_CENTER);
     const h: House = {
-      id: `h${++this.houseSeq}`, ownerId: p.user.id, tier, theme, savedTheme: null, paint: null,
+      id: `h${++this.houseSeq}`, ownerId: p.user.id, tier, theme, savedTheme: null, paint: null, shownPaint: null,
       lotId: lot?.id ?? null, remainingMs: durationMs(tier), grace: false, display: null,
       lastSpotlightAt: 0, visitor: null, lastGift: null, preRevealed: false, seq: this.houseSeq,
     };
@@ -494,7 +504,7 @@ export class Game {
   private base(kind: CutsceneKind, dur: number, now: number): Cutscene {
     return {
       id: ++this.csSeq, kind, startedAt: now, travel: CONFIG.cutscene.travel, dur, houses: [], comment: null,
-      gift: null, mayor: this.seats().mayor, prevMayor: null, facility: null, sharer: null, timerLabel: null,
+      gift: null, mayor: this.seats().mayor, prevMayor: null, facility: null, sharer: null, timerLabel: null, paint: null,
     };
   }
 
@@ -553,6 +563,20 @@ export class Game {
         cs.comment = this.freshComment(p);
         cs.timerLabel = fmtTime(h.remainingMs);
         this.maybeQueueLike(p);
+        return cs;
+      }
+      case 'paint': {
+        const h = this.houses.get(it.houseId);
+        const paintable = h && PAINTABLE[h.tier === 0 ? 'rakyat' : h.theme ?? 'rakyat'];
+        if (!h || !h.display || h.shownPaint === h.paint || !h.paint || !paintable) {
+          if (h) h.shownPaint = h.paint;
+          return null;
+        }
+        const cs = this.base('paint', C.paint, now);
+        cs.paint = { from: h.shownPaint, to: h.paint, name: paintName(h.paint) };
+        h.shownPaint = h.paint;
+        h.lastSpotlightAt = now;
+        cs.houses.push(this.houseEntry(h, h.display));
         return cs;
       }
       case 'share': {
@@ -652,7 +676,7 @@ export class Game {
       houses: houses.filter((h) => h.display).map((h) => {
         const owner = this.players.get(h.ownerId)!;
         return {
-          id: h.id, owner: owner.user, ...h.display!, paint: h.paint, followed: owner.followed,
+          id: h.id, owner: owner.user, ...h.display!, paint: h.shownPaint, followed: owner.followed,
           remainingSec: Math.ceil(h.remainingMs / 1000), grace: h.grace,
           visitor: h.visitor ? this.players.get(h.visitor.id)?.user ?? null : null,
         };

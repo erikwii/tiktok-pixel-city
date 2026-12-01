@@ -87,17 +87,20 @@ Setiap jenis gift punya **tier tetap dan tema tetap** di file konfigurasi. Jadi 
 
 | Tema | Bisa diwarnai (`cat`)? | Bagian yang diwarnai |
 |---|---|---|
-| 1. Modern Minimalis | Ya | Lis/kanopi aksen |
+| 1. Modern Minimalis | Ya | Atap datar (dak) + panel fasad depan; T2+ dak lantai atas juga |
 | 2. Joglo Jawa | Tidak | Kayu jati alami |
 | 3. Tropis Bali | Tidak | Kayu & alang-alang alami |
 | 4. Jepang | Tidak | Kayu gelap & genteng slate |
-| 5. Kolonial Klasik | Ya | Daun jendela (shutter) |
-| Rumah Rakyat (BTN) | Ya | Pintu + pagar |
+| 5. Kolonial Klasik | Ya | Atap + dinding pastel + daun jendela (shutter) |
+| Rumah Rakyat (BTN) | Ya | Atap + kanopi + pintu + pagar |
 
 **Cara tema dipilih**: tema ditentukan oleh **jenis gift** yang dikirim (§2.2), bukan diacak. Saat naik tier, tema tetap mengikuti gift yang membuatnya naik.
 
 ### 2.5 Warna (`cat <warna>`)
 - Palet tetap: merah, biru, hijau, kuning, ungu, pink, tosca, hitam, putih.
+- Warna harus **terlihat jelas dari kamera isometrik**, jadi yang dicat adalah bidang terbesar yang terlihat dari atas: **atap**. Bentuk dan material khas tema tetap sama (dinding BTN tetap putih, kolom Kolonial tetap putih), supaya rumah tetap dikenali temanya.
+- Perbandingan semua desain × warna bisa dilihat di halaman `/gallery`.
+- Warna baru **tidak langsung berubah di peta**, tapi diperlihatkan lewat sorotan singkat "Cat rumah" (§3.6, prioritas setara like), supaya penonton melihat perubahannya. Kalau pemilik ganti warna lagi sebelum sorotannya tampil, sorotannya memakai warna terakhir (tidak menumpuk). Kalau antrian kamera sedang padat (≥ 8 item) atau rumahnya belum muncul di peta, warna langsung dipasang tanpa sorotan.
 - Cooldown 30 detik per akun. Kalau desainnya tidak bisa diwarnai, karakter menunjukkan reaksi "🤷" saat disorot berikutnya.
 
 ---
@@ -107,7 +110,7 @@ Setiap jenis gift punya **tier tetap dan tema tetap** di file konfigurasi. Jadi 
 ### 3.1 Prioritas (tertinggi → terendah)
 1. **Pelantikan Wali Kota baru**: cutscene sekitar 4 detik.
 2. **Upgrade / Renovasi karena gift**: disorot setelah sorotan yang berjalan selesai (tidak memotong di tengah), dengan animasi renovasi/pindah kawasan.
-3. **Antrian 100 like**: 10 detik per rumah.
+3. **Antrian 100 like**: 10 detik per rumah. Share dan sorotan `cat` ada di level yang sama.
 4. **Antrian pembangunan**: 5 detik per rumah (1 dtk melambai → 3 dtk membangun → 1 dtk bersorak).
 5. **Sorotan acak**: 10 detik, hanya kalau semua antrian kosong.
 
@@ -159,6 +162,7 @@ Semua cutscene bisa diputar di `mockups/iso-city.html`. Setiap cutscene diawali 
 | 4 | **Naik tier / pindah kawasan** | gift tier lebih tinggi | Chip gift ("Gift T1 · tema Tropis") → rumah lama dikemas (mengecil + debu) → kamera terbang ke kavling baru → rumah baru tumbuh (bounce + kilau) → bersorak, timer baru | ±7 dtk |
 | 5 | **Renovasi** | gift tier sama/lebih rendah, tema beda | Chip gift → awan debu menutupi rumah → tema berganti di balik awan → awan hilang + kilau → bersorak, "timer di-reset" | ±5 dtk |
 | 6 | **Warga baru** | share | Truk pindahan masuk & berhenti → warga baru (foto penge-share) melompat turun, kardus diturunkan → Wali Kota menyambut, banner "WARGA BARU!" | ±5 dtk |
+| 6b | **Cat rumah** | komen `cat <warna>` | Pemilik keluar membawa ember cat warna itu → warna baru menyapu rumah dari kiri ke kanan (atap & bidang besar), kilau di garis sapuan → bersorak + konfeti, banner "CAT BARU: MERAH!" | 5 dtk |
 | 7 | **Peresmian fasilitas** | target gotong royong penuh | Bar terisi penuh → awan debu, perancah & crane hilang, bangunan jadi → Wali Kota, Wakil, DPRD berjalan ke pita → pita digunting, kembang api → prasasti 3 kontributor terbesar, target berikutnya muncul | ±8 dtk |
 
 Aturan umum: cutscene tidak memotong cutscene lain yang sedang berjalan, kecuali pelantikan, yang menunggu sampai cutscene saat ini selesai lalu langsung jalan (prioritas #1).

@@ -1,7 +1,7 @@
 import type { Theme, Tier } from '../../shared/config';
 import { footprint, type Lot } from '../../shared/map';
 import {
-  P, R, box, boxC, circ, clamp, dk, door, easeOut, fX, fY, gableY, ground, hip, poly, seg, shadow, wall, win, withScaleY, type Rect,
+  P, R, box, boxC, circ, clamp, dk, door, mix, easeOut, fX, fY, gableY, ground, hip, poly, seg, shadow, wall, win, withScaleY, type Rect,
 } from './draw';
 
 export interface RenderHouse {
@@ -14,9 +14,13 @@ export interface RenderHouse {
   /** construction animation for rakyat houses */
   build?: { state: 'lot' | 'build'; prog: number };
   scaleY?: number;
+  /** paint cutscene: `from` colour is wiped over by `paint`, u = 0..1 (left → right on screen) */
+  paintWipe?: { from: string | null; u: number };
 }
 
 const litAt = (h: RenderHouse, i: number) => ((h.seed >> i) & 3) !== 0;
+/** Roof tone for a paint colour: white/black get a slightly softened tone so roof shading still reads. */
+const roofPaint = (c: string) => (c === '#f4f4f1' ? '#e6e4dc' : c === '#2f3338' ? '#3d434b' : dk(c, 0.95));
 const WALL = '#f1e6cc';
 
 export function houseRect(h: { lot: Lot; tier: Tier }): Rect {
@@ -31,11 +35,13 @@ function rakyat(H: Rect, h: RenderHouse, roofDrop = 0) {
   win(fY, H, 0.1, 0.46, 9, 19.5, litAt(h, 0));
   win(fX, H, 0.28, 0.82, 9, 19.5, litAt(h, 2));
   door(fY, H, H.w * 0.58, H.w * 0.86, 3, 19, h.paint ?? '#8a5a3b');
-  box(H.x + H.w * 0.52, H.y + H.d, H.w * 0.4, 0.2, 19.5, 21.5, '#d06a48', '#b5553a', '#9a462f');
+  const aw = h.paint ? roofPaint(h.paint) : '#d06a48';
+  box(H.x + H.w * 0.52, H.y + H.d, H.w * 0.4, 0.2, 19.5, 21.5, dk(aw, 1.04), dk(aw, 0.9), dk(aw, 0.76));
   const c = R.ctx;
   c.save();
   c.translate(0, -roofDrop);
-  gableY(H, 24, 16, 0.1, '#c9603f', '#eadfc3');
+  // `cat` repaints the roof: the biggest surface seen from the isometric camera
+  gableY(H, 24, 16, 0.1, h.paint ? roofPaint(h.paint) : '#c9603f', '#eadfc3');
   const v = P(H.x + H.w / 2, H.y + H.d, 31);
   poly([[v[0] - 3, v[1] - 2], [v[0] + 3, v[1] - 2], [v[0] + 3, v[1] + 2], [v[0] - 3, v[1] + 2]], '#cdbf9e');
   c.restore();
@@ -106,17 +112,22 @@ const THEME: Record<Theme, (H: Rect, h: RenderHouse) => void> = {
     box(H.x - 0.04, H.y - 0.04, H.w + 0.08, H.d + 0.08, 0, 3, '#d0d0cb', '#c4c4bf', '#aeaeaa');
     wall(H, 3, 27, Wc);
     win(fY, H, 0.12, H.w * 0.56, 6, 25, litAt(h, 0), G);
-    poly(fY(H, H.w * 0.6, H.w - 0.08, 3, 27), '#b07a4c');
-    for (let u = H.w * 0.64; u < H.w - 0.1; u += 0.07) { const q = fY(H, u, u, 3, 27); seg(q[0], q[3], '#8a5d38', 0.8); }
+    // feature panel: natural wood by default, painted with `cat`
+    const panel = h.paint ?? '#b07a4c';
+    poly(fY(H, H.w * 0.6, H.w - 0.08, 3, 27), panel);
+    for (let u = H.w * 0.64; u < H.w - 0.1; u += 0.07) { const q = fY(H, u, u, 3, 27); seg(q[0], q[3], dk(panel, 0.8), 0.8); }
+    if (h.paint) poly(fX(H, 0.06, 0.4, 3, 27), dk(h.paint, 0.82)); // panel wraps the corner
     door(fX, H, H.d * 0.56, H.d * 0.8, 3, 22, '#2f3338');
     win(fX, H, 0.12, H.d * 0.46, 8, 22, litAt(h, 2), G);
     box(H.x - 0.12, H.y - 0.08, H.w + 0.24, H.d + 0.3, 27, 30.5, dk(A, 1.12), A, dk(A, 0.74));
     if (S >= 2) {
       const U = { x: H.x + H.w * 0.14, y: H.y + 0.04, w: H.w * 0.86, d: H.d * 0.8 };
-      wall(U, 30.5, 55, Wc);
+      wall(U, 30.5, 55, h.paint ? mix(h.paint, Wc, 0.12) : Wc); // upper volume takes the paint colour
       win(fY, U, 0.1, U.w - 0.1, 35, 51, litAt(h, 4), G);
       win(fX, U, 0.15, U.d - 0.15, 35, 51, litAt(h, 6), G);
-      box(U.x - 0.05, U.y - 0.05, U.w + 0.1, U.d + 0.1, 55, 58, '#e4e4e0', '#d4d4cf', '#bdbdb8');
+      // upper roof slab is what the camera sees most: it takes the paint colour too
+      if (h.paint) box(U.x - 0.05, U.y - 0.05, U.w + 0.1, U.d + 0.1, 55, 58, dk(A, 1.12), A, dk(A, 0.74));
+      else box(U.x - 0.05, U.y - 0.05, U.w + 0.1, U.d + 0.1, 55, 58, '#e4e4e0', '#d4d4cf', '#bdbdb8');
       if (h.tier >= 4) {
         const V = { x: U.x + 0.2, y: U.y + 0.1, w: U.w * 0.6, d: U.d * 0.7 };
         wall(V, 58, 78, Wc);
@@ -146,7 +157,7 @@ const THEME: Record<Theme, (H: Rect, h: RenderHouse) => void> = {
   kolonial(H, h) {
     const S = h.tier >= 4 ? 3 : h.tier >= 2 ? 2 : 1, top = 4 + 26 * S, A = h.paint ?? '#2f6b4f';
     box(H.x - 0.05, H.y - 0.05, H.w + 0.1, H.d + 0.1, 0, 4, '#cfc7b6', '#c3baa8', '#a99f8c');
-    wall(H, 4, top, '#f6f1e5');
+    wall(H, 4, top, h.paint ? mix(h.paint, '#fbf6ea', 0.5) : '#f6f1e5'); // pastel walls in the paint colour
     const n = Math.max(2, Math.round(H.w / 0.62));
     for (let s = 0; s < S; s++) {
       const z = 4 + 26 * s;
@@ -171,8 +182,9 @@ const THEME: Record<Theme, (H: Rect, h: RenderHouse) => void> = {
     box(px, H.y + H.d, 1.1, 0.42, 0, 4, '#e9e3d5', '#ddd6c6', '#c5bead');
     for (const u of [0.05, 0.35, 0.7, 0.98]) box(px + u, H.y + H.d + 0.3, 0.08, 0.08, 4, 30, null, '#ffffff', '#dcdcdc');
     box(px - 0.04, H.y + H.d - 0.04, 1.18, 0.5, 30, 33, '#fffdf7', '#ece6d8', '#d5cfc1');
-    gableY({ x: px - 0.04, y: H.y + H.d - 0.04, w: 1.18, d: 0.5 }, 33, 9, 0.03, '#6b7584', '#f6f1e5');
-    hip(H, top, 20, 0.2, '#6b7584', 7);
+    gableY({ x: px - 0.04, y: H.y + H.d - 0.04, w: 1.18, d: 0.5 }, 33, 9, 0.03, h.paint ? roofPaint(dk(h.paint, 0.86)) : '#6b7584', '#f6f1e5');
+    const roof = h.paint ? roofPaint(dk(h.paint, 0.86)) : '#6b7584';
+    hip(H, top, 20, 0.2, roof, 7);
     boxC(H.x + H.w * 0.75, H.y + H.d * 0.25, 0.18, 0.18, top + 6, top + 22, '#a9705a');
   },
   jepang(H, h) {
@@ -249,10 +261,25 @@ export function drawHouse(h: RenderHouse) {
   const s = h.scaleY ?? 1;
   if (s <= 0.01) return;
   shadow(H, h.tier === 0 ? 30 : 30 + h.tier * 16);
-  withScaleY(H.x + H.w / 2, H.y + H.d / 2, s, () => {
-    if (h.tier === 0 || !h.theme) rakyat(H, h);
-    else THEME[h.theme](H, h);
+  const body = (hh: RenderHouse) => withScaleY(H.x + H.w / 2, H.y + H.d / 2, s, () => {
+    if (hh.tier === 0 || !hh.theme) rakyat(H, hh);
+    else THEME[hh.theme](H, hh);
   });
+  const w = h.paintWipe;
+  if (!w || w.u >= 1) body(h);
+  else {
+    body({ ...h, paint: w.from });
+    if (w.u > 0) {
+      const x0 = P(H.x, H.y + H.d)[0] - 30, x1 = P(H.x + H.w, H.y)[0] + 30, xe = x0 + (x1 - x0) * w.u;
+      const c = R.ctx;
+      c.save();
+      c.beginPath();
+      c.rect(x0, -1e5, xe - x0, 2e5);
+      c.clip();
+      body(h);
+      c.restore();
+    }
+  }
   if (s > 0.95) namePlate(h);
 }
 

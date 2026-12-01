@@ -69,7 +69,7 @@ export interface CityView {
   gifts: GiftDef[];
 }
 
-export type CutsceneKind = 'build' | 'montage' | 'upgrade' | 'renov' | 'like' | 'random' | 'inaug' | 'share' | 'open' | 'idle';
+export type CutsceneKind = 'build' | 'montage' | 'upgrade' | 'renov' | 'like' | 'random' | 'inaug' | 'share' | 'paint' | 'open' | 'idle';
 
 export interface CutsceneHouse {
   houseId: string;
@@ -94,6 +94,8 @@ export interface Cutscene {
   facility: { id: string; name: string; icon: string; top: SeatView[] } | null;
   sharer: UserRef | null;
   timerLabel: string | null;
+  /** paint cutscene: old colour (null = original) → new colour */
+  paint: { from: string | null; to: string; name: string } | null;
 }
 
 export type ServerMsg =

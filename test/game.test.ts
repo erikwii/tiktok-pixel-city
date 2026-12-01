@@ -193,6 +193,27 @@ describe('director', () => {
     expect(build?.houses[0].owner.id).toBe('builder');
   });
 
+  it('"cat" plays a short paint spotlight and only then shows the new colour', () => {
+    const s = setup();
+    s.send({ type: 'comment', user: s.u('a'), text: 'bangun' });
+    s.until('build');
+    s.send({ type: 'comment', user: s.u('a'), text: 'cat biru' });
+    expect(s.g.view().houses[0].paint).toBeNull();
+    const cs = s.until('paint');
+    expect(cs.paint).toEqual({ from: null, to: '#3f7fd9', name: 'biru' });
+    expect(s.g.view().houses[0].paint).toBe('#3f7fd9');
+  });
+
+  it('when the director is swamped, paint applies without a spotlight', () => {
+    const s = setup();
+    s.send({ type: 'comment', user: s.u('a'), text: 'bangun' });
+    s.until('build');
+    for (let i = 0; i < 10; i++) s.gift('g' + i, 'sim_t1_modern', 1);
+    s.send({ type: 'comment', user: s.u('a'), text: 'cat merah' });
+    expect(s.g.view().houses.find((h) => h.owner.id === 'a')!.paint).toBe('#d94b4b');
+    expect(s.g.queue.some((q) => q.kind === 'paint')).toBe(false);
+  });
+
   it('falls back to random spotlights when the queue is empty', () => {
     const s = setup();
     s.send({ type: 'comment', user: s.u('a'), text: 'bangun' });

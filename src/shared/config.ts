@@ -102,6 +102,7 @@ export const CONFIG = {
     random: 10,
     inaug: 7.5,
     share: 5,
+    paint: 5,
     open: 8,
     idle: 6,
   },

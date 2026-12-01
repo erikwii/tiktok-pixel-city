@@ -29,6 +29,12 @@ export function dk(hex: string, f: number) {
   const q = (v: number) => Math.max(0, Math.min(255, Math.round(v * f))).toString(16).padStart(2, '0');
   return '#' + q((n >> 16) & 255) + q((n >> 8) & 255) + q(n & 255);
 }
+/** Mixes `hex` toward `to` by t (0 = hex, 1 = to). */
+export function mix(hex: string, to: string, t: number) {
+  const a = parseInt(hex.slice(1), 16), b = parseInt(to.slice(1), 16);
+  const ch = (sh: number) => Math.round(((a >> sh) & 255) * (1 - t) + ((b >> sh) & 255) * t).toString(16).padStart(2, '0');
+  return '#' + ch(16) + ch(8) + ch(0);
+}
 export function hash(s: string) {
   let h = 2166136261;
   for (const ch of s) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }

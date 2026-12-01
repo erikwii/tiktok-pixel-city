@@ -19,7 +19,7 @@ const DEV = process.env.NODE_ENV !== 'production';
 if (DEV) {
   const esbuild = await import('esbuild');
   const ctx = await esbuild.context({
-    entryPoints: { renderer: 'src/client/renderer/main.ts', sim: 'src/client/sim/main.ts' },
+    entryPoints: { renderer: 'src/client/renderer/main.ts', sim: 'src/client/sim/main.ts', gallery: 'src/client/gallery/main.ts' },
     outdir: path.join(PUBLIC, 'build'),
     bundle: true,
     format: 'esm',
@@ -127,7 +127,7 @@ const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.j
 const server = http.createServer((req, res) => {
   const url = new URL(req.url ?? '/', 'http://x');
   if (url.pathname === '/avatar') return void serveAvatar(url.searchParams.get('u'), res);
-  const file = url.pathname === '/' ? 'index.html' : url.pathname === '/sim' ? 'sim.html' : url.pathname.slice(1);
+  const file = url.pathname === '/' ? 'index.html' : url.pathname === '/sim' ? 'sim.html' : url.pathname === '/gallery' ? 'gallery.html' : url.pathname.slice(1);
   const full = path.join(PUBLIC, file);
   if (!full.startsWith(PUBLIC) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) {
     res.writeHead(404).end('not found');

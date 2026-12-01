@@ -15,6 +15,7 @@ npm run dev
   - `?safe`: menampilkan area yang tertutup UI TikTok
   - `?jam=20`: memaksa jam game (misalnya untuk melihat malam)
 - Simulator (event palsu): http://localhost:4321/sim
+- Galeri desain rumah × warna `cat`: http://localhost:4321/gallery (`?tema=joglo` untuk T1–T4 satu tema)
 
 Di simulator: klik **Mulai LIVE** (timer rumah hanya berjalan saat live), lalu kirim event sendiri, atau nyalakan **Bot penonton**.
 

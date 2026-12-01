@@ -140,7 +140,7 @@ function renderWorld(T: number, now: number) {
   for (const h of city?.houses ?? []) {
     const ov = fr.overrides.get(h.id);
     if (ov?.hide) continue;
-    list.push({ lot: LOT_BY_ID.get(h.lotId)!, tier: h.tier, theme: ov?.theme !== undefined ? ov.theme : h.theme, paint: h.paint, followed: h.followed, seed: hash(h.id) });
+    list.push({ lot: LOT_BY_ID.get(h.lotId)!, tier: h.tier, theme: ov?.theme !== undefined ? ov.theme : h.theme, paint: h.paint, followed: h.followed, seed: hash(h.id), paintWipe: ov?.paintWipe });
   }
   for (const e of fr.extra) {
     const live = city?.houses.find((h) => h.id === e.houseId);

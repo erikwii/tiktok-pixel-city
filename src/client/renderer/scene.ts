@@ -28,7 +28,7 @@ export function camUpdate(now: number) {
 
 /* ---------------- helpers ---------------- */
 export type Drawable = { k: number; f: () => void };
-export interface HouseOverride { hide?: boolean; theme?: HouseSnap['theme'] }
+export interface HouseOverride { hide?: boolean; theme?: HouseSnap['theme']; paintWipe?: { from: string | null; u: number } }
 export interface ExtraHouse { snap: HouseSnap; owner: UserRef; scaleY: number; build?: { state: 'lot' | 'build'; prog: number }; houseId: string }
 
 export interface SceneFrame {
@@ -99,7 +99,7 @@ export function playScene(cs: Cutscene | null, T: number, city: CityView | null,
   // camera cues (once per cutscene)
   const cues: [number, number, number, number][] = [];
   switch (cs.kind) {
-    case 'build': case 'like': case 'random': case 'renov': {
+    case 'build': case 'like': case 'random': case 'renov': case 'paint': {
       const ct = center(e.after);
       cues.push([0, ct.x, ct.y, cs.kind === 'like' || cs.kind === 'random' ? zoomFor(ct.l) - 0.15 : zoomFor(ct.l)]);
       break;
@@ -209,6 +209,28 @@ export function playScene(cs: Cutscene | null, T: number, city: CityView | null,
       H.card = { badge: '🔨 RENOVASI', col: '#b06ad9', user: e.owner, sub: swapped ? `${fmtCard(e.after)} · ⏳ ${cs.timerLabel ?? ''} (reset)` : fmtCard(e.before ?? e.after) };
       if (cs.gift && c < 1.4) H.chip = { user: e.owner, text: `🎁 ${cs.gift.name}` };
       if (c >= 2.4) H.banner = { t: 'RENOVASI SELESAI', s: `${from} → ${to} · timer di-reset`, c: c - 2.4 };
+      break;
+    }
+    case 'paint': {
+      // 0–0.8 owner steps out with a bucket · 0.8–2.6 the new colour sweeps across · 2.8+ cheer
+      const pt = cs.paint!, u = clamp((c - 0.8) / 1.8), ct = center(e.after), done = c >= 2.8;
+      fr.overrides.set(e.houseId, { paintWipe: { from: pt.from, u } });
+      addOwner(A, e.after, e.owner, { shirt: pt.to, cheer: done, jump: done ? Math.abs(Math.sin(R.t * 10)) * 5 : 0, wave: !done && c < 0.8 });
+      const [ox, oy] = ownerAt(e.after);
+      A.push({ k: ox + oy + 0.35, f: () => boxC(ox + 0.32, oy + 0.08, 0.16, 0.16, 0, 9, pt.to) });
+      addMayorCar(A, mayor, e.after, c);
+      if (u > 0 && u < 1) {
+        // sparkles riding the wipe edge
+        F.push(() => {
+          const l = P(ct.l.x, ct.l.y + ct.f), r = P(ct.l.x + ct.f, ct.l.y), x = lerp(l[0] - 30, r[0] + 30, u);
+          const top = P(ct.x, ct.y, 60 + ct.f * 12)[1];
+          for (let i = 0; i < 5; i++) sparkle(x, lerp(top, l[1], (i + 0.5) / 5), c + i * 0.13, 0.5);
+        });
+      }
+      if (done) F.push(() => { const p = P(ct.x, ct.y, 60); confetti(p[0], p[1], c - 2.8); });
+      H.card = { badge: '🎨 CAT RUMAH', col: pt.to, user: e.owner, sub: `${fmtCard(e.after)} · warna ${pt.name}` };
+      if (c < 1.6) H.chip = { user: e.owner, text: `🎨 cat ${pt.name}` };
+      if (done) H.banner = { t: `CAT BARU: ${pt.name.toUpperCase()}!`, s: `Rumah @${e.owner.name}`, c: c - 2.8 };
       break;
     }
     case 'like': case 'random': {
