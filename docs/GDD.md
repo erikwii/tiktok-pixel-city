@@ -1,4 +1,4 @@
-# Pixel City: Game Design Document (draft v0.4)
+# Pixel City: Game Design Document (draft v0.5)
 
 Game kota pixel **isometrik** yang dimainkan penonton TikTok LIVE. Penonton membangun rumah lewat komentar, menaikkan rumahnya lewat gift, dan berebut jabatan Wali Kota. Kamera terus berkeliling kota menyorot rumah penonton.
 
@@ -38,9 +38,9 @@ Mockup acuan: [`mockups/iso-city.html`](../mockups/iso-city.html) (kota + 8 cuts
 | T3 | Villa (tambah kolam/taman) | Kawasan Elite | 1 rumah | 60 menit |
 | T4 | Mansion | Kawasan Elite (kavling premium, lebih luas) | 1 rumah | 120 menit |
 
-- **Kavling tidak boleh dempet.** Setiap rumah punya jarak dan halaman, supaya fasad depan (sisi kiri-bawah dan kanan-bawah dalam tampilan isometrik) tetap terlihat. Ukuran per blok 5×5 petak:
+- **Kavling tidak boleh dempet.** Setiap rumah punya jarak dan halaman, supaya fasad depan (sisi kiri-bawah dan kanan-bawah dalam tampilan isometrik) tetap terlihat. Blok standar 5×5 petak:
   - Perumahan Rakyat: 2 baris × 3 rumah, dengan jalan setapak/taman kecil di tengah.
-  - Perumahan Cluster: 2×2 rumah, dipisah halaman, pagar tanaman, dan carport.
+  - Perumahan Cluster: blok **lebih lebar (10×5 petak)**, berisi 4 rumah berjajar menghadap jalan. Setiap kavling 2,5×5 petak: rumah di belakang, lalu **halaman depan yang dalam** (rumput, carport, jalan setapak, bunga, pohon kecil) dan pagar tanaman antar kavling. Jadi proses bangun/naik tier terlihat jelas tanpa tertutup rumah tetangga.
   - Kawasan Elite: 1 rumah per blok, plus taman, kolam (T3+), dan pagar + gerbang (T4).
 - Mulai T1, rumah punya **tema** (§2.4). T1 adalah versi kecil 1 lantai dari tema itu; T2–T4 versi yang makin besar dan mewah. Tema **tetap sama** saat naik tier, hanya ukurannya yang bertambah.
 - Saat naik ke kawasan yang berbeda, rumah **pindah** ke kavling kosong terdekat di kawasan baru, lalu kavling lamanya kosong lagi.
@@ -50,7 +50,7 @@ Mockup acuan: [`mockups/iso-city.html`](../mockups/iso-city.html) (kota + 8 cuts
 
 Setiap jenis gift punya **tier tetap dan tema tetap** di file konfigurasi. Jadi gift-gift dengan nilai koin yang mirip (satu tier) dibagi ke 5 tema:
 
-| | Modern | Tropis | Kolonial | Jepang | Joglo |
+| | Modern | Joglo | Tropis | Jepang | Kolonial |
 |---|---|---|---|---|---|
 | **T1** (1–9 koin) | gift A | gift B | gift C | gift D | gift E |
 | **T2** (10–99 koin) | gift F | gift G | … | … | … |
@@ -64,6 +64,7 @@ Setiap jenis gift punya **tier tetap dan tema tetap** di file konfigurasi. Jadi 
 - **Tier gift ≤ tier rumah, tema berbeda** → **renovasi**: tema diganti ke tema gift itu, timer **di-reset penuh** ke durasi tier saat ini.
 - **Tier gift ≤ tier rumah, tema sama** → tidak ada perubahan bentuk, waktu bertambah (+1 menit per 10 koin, maksimal 2× durasi tier).
 - Gift combo/streak dihitung sekali saat streak selesai, dengan total koinnya.
+- **Pemetaan otomatis** (sebelum host mengisi tabel): tier dari harga koin gift (1–9 = T1, 10–99 = T2, 100–499 = T3, 500+ = T4), tema tetap per jenis gift (diturunkan dari ID gift). Host bisa menimpa gift mana pun di `config/gifts.json`.
 
 **Kenapa begini:** satu aksi (kirim gift) sudah cukup untuk memilih tema, jadi tidak perlu perintah `tema` atau gift "Renovasi" khusus. Setiap gift juga punya efek yang tetap dan bisa ditebak, sesuai aturan TikTok (§10).
 
@@ -86,11 +87,11 @@ Setiap jenis gift punya **tier tetap dan tema tetap** di file konfigurasi. Jadi 
 
 | Tema | Bisa diwarnai (`cat`)? | Bagian yang diwarnai |
 |---|---|---|
-| Modern Minimalis | Ya | Lis/kanopi aksen |
-| Kolonial Klasik | Ya | Daun jendela (shutter) |
-| Tropis Bali | Tidak | Kayu & alang-alang alami |
-| Jepang | Tidak | Kayu gelap & genteng slate |
-| Joglo Jawa | Tidak | Kayu jati alami |
+| 1. Modern Minimalis | Ya | Lis/kanopi aksen |
+| 2. Joglo Jawa | Tidak | Kayu jati alami |
+| 3. Tropis Bali | Tidak | Kayu & alang-alang alami |
+| 4. Jepang | Tidak | Kayu gelap & genteng slate |
+| 5. Kolonial Klasik | Ya | Daun jendela (shutter) |
 | Rumah Rakyat (BTN) | Ya | Pintu + pagar |
 
 **Cara tema dipilih**: tema ditentukan oleh **jenis gift** yang dikirim (§2.2), bukan diacak. Saat naik tier, tema tetap mengikuti gift yang membuatnya naik.
@@ -295,7 +296,9 @@ TikTok LIVE ──► [Adapter TikTok]  (tiktok-live-connector, tidak resmi)
 
 - **Renderer**: Canvas 2D biasa (bukan PixiJS) supaya bisa langsung memakai kode gambar dari mockup tanpa dependensi. Kalau art final berupa sprite dan performanya kurang, renderer bisa dipindah ke PixiJS tanpa mengubah server.
 - **Gift streak**: koin dihitung saat streak selesai (`repeatEnd`), supaya tidak terhitung dobel.
-- **Like** datang berkelompok, jadi dijumlahkan per akun.
+- **Like** datang berkelompok, jadi dijumlahkan per akun dan dikirim ke game sekali per detik.
+- **Live otomatis**: saat tersambung ke room yang sedang live, sesi LIVE dimulai (timer jalan, politik direset). Saat host mengakhiri live, sesi berakhir dan adapter menunggu live berikutnya (cek tiap 30 detik). Kalau hanya koneksi yang putus, sesi tetap jalan dan adapter menyambung ulang (2, 5, 10, 20, 30, 60 detik), dan streak gift yang masih terbuka dihitung saat itu.
+- **Riwayat chat tidak diputar ulang** saat (re)connect, dan pesan dengan ID yang sama dibuang, supaya gift tidak terhitung dobel.
 - **Foto profil**: diunduh lewat server (proxy + cache), lalu dipixelasi.
 - **Adapter bisa diganti**: kalau library tidak resmi rusak atau diblokir, adapter bisa diganti (misalnya ke TikFinity) tanpa menyentuh game.
 
@@ -324,7 +327,7 @@ Kesimpulan: konsep Pixel City **aman secara umum** selama (a) moderasi berjalan,
 |---|---|---|
 | **M1. Inti simulasi** ✅ | Server, model data rumah/tier/kawasan/durasi, pemetaan gift, event normalizer, **simulator + panel tombol**. | Bisa "main" penuh lewat tombol simulator, state terlihat di log/JSON. |
 | **M2. Renderer isometrik dasar** ✅ | Peta 3 kawasan + kavling (6/4/1), art placeholder, kamera + director + antrian, kartu sorotan, karakter dengan foto profil, Wali Kota + mobil dinas. | Alur bangun → sorot → acak jalan mulus 30 menit tanpa error. |
-| **M3. Koneksi TikTok** | Adapter TikTok, katalog gift otomatis, gift streak, like batch, reconnect otomatis. | Uji di live privat/kecil. |
+| **M3. Koneksi TikTok** ✅ | Adapter TikTok, katalog gift otomatis, gift streak, like batch, reconnect otomatis. | Uji di live privat/kecil. |
 | **M4. Tier, tema & renovasi** | 5 tema × T1–T4, pindah kawasan, Renovasi + reset timer, masa tenggang, `cat`. | Semua tema dan tier tampil, timer dan downgrade benar. |
 | **M5. Politik** | Minimum per jabatan, Pj. Wali Kota, pelantikan, pidato. | Pergantian Wali Kota terasa dramatis dan tidak spam. |
 | **M6. Moderasi & panel admin** | Pipeline §8, strike, mute/ban, hotkey, edit pemetaan gift. | Komentar uji berisi kata kasar/link tidak pernah tampil. |

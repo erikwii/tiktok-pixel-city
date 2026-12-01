@@ -1,0 +1,10 @@
+{
+  "_info": [
+    "Pemetaan gift TikTok -> rumah (GDD §2.2). Tanpa isian di sini, pemetaan otomatis:",
+    "tier dari harga koin (1-9 = T1 Cluster, 10-99 = T2, 100-499 = T3, 500+ = T4), tema tetap per jenis gift.",
+    "Daftar gift asli (id, nama, harga) terekam otomatis di data/gift-catalog.json setelah tersambung ke live.",
+    "Untuk mengubah satu gift, tambahkan di overrides, misalnya \"5655\": { \"tier\": 1, \"theme\": \"jepang\" }.",
+    "Tema yang tersedia: modern, tropis, kolonial, jepang, joglo. Restart server setelah mengubah file ini."
+  ],
+  "overrides": {}
+}

@@ -79,6 +79,8 @@ export class Game {
   players = new Map<string, Player>();
   houses = new Map<string, House>();
   gifts = new Map<string, GiftDef>();
+  /** gift list shown on the on-screen board (real catalog once known; else placeholders) */
+  board: GiftDef[] | null = null;
   live = false;
   dayStart: number;
   goalIndex = 0;
@@ -663,7 +665,7 @@ export class Game {
       built: [...this.built],
       queue: { build: build.slice(0, 3), like: like.slice(0, 3), buildTotal: build.length, likeTotal: like.length },
       npcs: this.npcs,
-      gifts: [...this.gifts.values()],
+      gifts: this.board ?? [...this.gifts.values()],
     };
   }
 }

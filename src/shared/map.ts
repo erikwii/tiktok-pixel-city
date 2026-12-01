@@ -1,11 +1,21 @@
 // Deterministic city layout shared by server (lot allocation) and renderer (drawing).
 import type { LotZone, Tier } from './config';
 
-export const PER = 6; // block period: 5 tiles of land + 1 tile road
+export const PER = 6; // row period: 5 tiles of land + 1 tile road
 export const NBX = 9;
 export const NBY = 8;
-export const MAP_W = NBX * PER + 1;
+/** Land width of each block column. Cluster columns are wider so every house
+ *  gets its own deep front yard (4 lots side by side, facing the street). */
+export const COL_LAND = Array.from({ length: NBX }, (_, bx) => (bx === 4 || bx === 5 ? 10 : 5));
+/** x of the road left of each column (plus the closing road at the end). */
+export const ROAD_X: number[] = COL_LAND.reduce((a, w) => (a.push(a[a.length - 1] + w + 1), a), [0]);
+export const MAP_W = ROAD_X[NBX] + 1;
 export const MAP_H = NBY * PER + 1;
+const ROAD_XS = new Set(ROAD_X);
+export const colOf = (x: number) => {
+  for (let bx = NBX - 1; bx >= 0; bx--) if (x >= ROAD_X[bx]) return bx;
+  return 0;
+};
 
 export type BlockKind = LotZone | 'civic';
 export type CivicId = 'sekolah' | 'taman' | 'alun' | 'balai' | 'pasar' | 'stadion' | 'bandara' | 'masjid';
@@ -21,7 +31,7 @@ export function blockKind(bx: number, by: number): BlockKind {
   return 'elite';
 }
 
-export const blockOrigin = (bx: number, by: number) => ({ x0: bx * PER + 1, y0: by * PER + 1 });
+export const blockOrigin = (bx: number, by: number) => ({ x0: ROAD_X[bx] + 1, y0: by * PER + 1, w: COL_LAND[bx] });
 
 export function civicBlock(id: CivicId) {
   const by = CIVIC_ORDER.indexOf(id);
@@ -44,6 +54,7 @@ export interface Lot {
 export const FOOTPRINT = {
   rakyat: 1.15,
   cluster: 1.6,
+  /** cluster lot = 2.5 wide x 5 deep; house sits at the back */
   elite: { 2: 2.2, 3: 2.4, 4: 3.0 } as Record<number, number>,
 };
 
@@ -64,8 +75,8 @@ function genLots(): Lot[] {
           for (let c = 0; c < 3; c++)
             lots.push({ id: `R${bx}.${by}.${r}${c}`, zone: 'rakyat', x: x0 + [0.25, 1.95, 3.65][c], y: y0 + [0.3, 3.3][r], sz: FOOTPRINT.rakyat, bx, by, row: r });
       } else if (k === 'cluster') {
-        [[0.45, 0.45], [2.95, 0.45], [0.45, 2.95], [2.95, 2.95]].forEach(([a, b], i) =>
-          lots.push({ id: `C${bx}.${by}.${i}`, zone: 'cluster', x: x0 + a, y: y0 + b, sz: FOOTPRINT.cluster, bx, by, row: b > 2 ? 1 : 0 }));
+        for (let i = 0; i < 4; i++)
+          lots.push({ id: `C${bx}.${by}.${i}`, zone: 'cluster', x: x0 + i * 2.5 + 0.45, y: y0 + 0.35, sz: FOOTPRINT.cluster, bx, by, row: 0 });
       } else if (k === 'elite') {
         lots.push({ id: `E${bx}.${by}`, zone: 'elite', x: x0 + 0.5, y: y0 + 0.5, sz: 3.0, bx, by, row: 1 });
       }
@@ -84,4 +95,4 @@ export function lotCenter(lot: Lot, sz = lot.sz) {
   return { x: lot.x + sz / 2, y: lot.y + sz / 2 };
 }
 
-export const isRoad = (x: number, y: number) => x % PER === 0 || y % PER === 0;
+export const isRoad = (x: number, y: number) => ROAD_XS.has(x) || y % PER === 0;

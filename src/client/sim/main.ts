@@ -2,7 +2,7 @@ import { connect } from '../net';
 import { SIM_GIFTS } from '../../shared/gifts';
 import { THEMES, THEME_LABEL, TIERS, ZONE_LABEL, type LotZone } from '../../shared/config';
 import { LOT_BY_ID } from '../../shared/map';
-import type { CityView, Cutscene, LiveEvent } from '../../shared/protocol';
+import type { CityView, Cutscene, LiveEvent, TikTokStatus } from '../../shared/protocol';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 let city: CityView | null = null;
@@ -15,6 +15,7 @@ const send = connect('sim', (m) => {
   if (m.t === 'state') { city = m.city; live = m.city.live; renderCity(); }
   else if (m.t === 'cutscene') cs = m.cs;
   else if (m.t === 'log') log(m.line);
+  else if (m.t === 'tiktok') renderTikTok(m.status);
 }, (ok) => { $('status').textContent = ok ? 'terhubung' : 'terputus'; $('status').className = ok ? 'ok' : ''; });
 
 function log(line: string) {
@@ -108,4 +109,40 @@ function renderCity() {
     ['NPC bernama', String(city.npcs.length)],
   ];
   $('city').innerHTML = rows.map(([k, v]) => `<b>${k}</b><span>${v.replace(/</g, '&lt;')}</span>`).join('');
+}
+
+/* ---------- TikTok LIVE ---------- */
+const TT_LABEL: Record<TikTokStatus['state'], [string, string]> = {
+  off: ['mati', ''],
+  connecting: ['menyambungkan…', 'wait'],
+  live: ['🔴 tersambung', 'live'],
+  reconnecting: ['menyambung ulang…', 'wait'],
+  offline: ['menunggu host live', 'wait'],
+  error: ['error', 'err'],
+};
+const ttInput = $('ttUser') as HTMLInputElement;
+ttInput.value = localStorage.getItem('ttUser') ?? '';
+$('ttConnect').onclick = () => {
+  const u = ttInput.value.trim();
+  if (!u) return ttInput.focus();
+  localStorage.setItem('ttUser', u);
+  send({ t: 'tiktok', username: u });
+};
+ttInput.onkeydown = (e) => { if (e.key === 'Enter') $('ttConnect').click(); };
+$('ttStop').onclick = () => send({ t: 'tiktok', username: null });
+let catN = -1;
+function renderTikTok(st: TikTokStatus) {
+  const [label, cls] = TT_LABEL[st.state];
+  $('ttState').textContent = label + (st.username ? ` · @${st.username}` : '');
+  $('ttState').className = 'pill ' + cls;
+  if (st.detail || st.state !== 'off') $('ttDetail').textContent = st.detail ?? (st.roomId ? `room ${st.roomId}` : '');
+  const c = st.counts;
+  $('ttCounts').textContent = st.state === 'off' && !c.chat && !c.gift ? '' : `💬 ${c.chat} · 🎁 ${c.gift} · ❤️ ${c.like} · ⭐ ${c.follow} · 🚚 ${c.share} · 👋 ${c.member}`;
+  if (st.catalog.length !== catN) {
+    catN = st.catalog.length;
+    $('ttCatN').textContent = String(catN);
+    $('ttCatList').innerHTML = st.catalog
+      .map((g) => `<span>${g.name.replace(/</g, '&lt;')} <span class="muted">#${g.id}</span></span><span>${g.coins}🪙</span><span>T${g.tier} ${g.theme ? THEME_LABEL[g.theme] : ''}</span>`)
+      .join('');
+  }
 }

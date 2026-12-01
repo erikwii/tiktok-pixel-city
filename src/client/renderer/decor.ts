@@ -1,5 +1,5 @@
 // Static city dressing (trees, paths, lamps) and civic facilities.
-import { LOTS, MAP_H, MAP_W, NBX, NBY, PER, blockKind, blockOrigin, civicBlock, type CivicId } from '../../shared/map';
+import { COL_LAND, LOTS, MAP_H, ROAD_X, NBX, NBY, PER, blockKind, blockOrigin, civicBlock, type CivicId } from '../../shared/map';
 import {
   OUT, P, R, box, boxC, circ, clamp, dk, door, ell, fX, fY, gableY, ground, hip, lerp, mulberry, poly, seg, wall, win, type Rect,
 } from './draw';
@@ -18,8 +18,9 @@ export const props: Prop[] = [];
         decals.push({ x: x0, y: y0 + 2.05, w: 5, d: 0.5, col: '#d8cfbd' });
         props.push({ t: 'tree', x: x0 + 1.6, y: y0 + 2.95, s: 0.75 }, { t: 'tree', x: x0 + 3.3, y: y0 + 2.95, s: 0.75 });
       } else if (k === 'cluster') {
-        decals.push({ x: x0, y: y0 + 2.25, w: 5, d: 0.45, col: '#d8cfbd' });
-        props.push({ t: 'tree', x: x0 + 2.5, y: y0 + 1.1, s: 0.95 }, { t: 'palm', x: x0 + 2.5, y: y0 + 3.8, s: 0.95 });
+        // 4 lots side by side; each has a deep front yard toward the street (+y)
+        decals.push({ x: x0, y: y0 + 4.7, w: COL_LAND[bx], d: 0.3, col: '#d8cfbd' }); // sidewalk
+        for (let i = 1; i < 4; i++) props.push({ t: 'hedge', x: x0 + i * 2.5 - 0.06, y: y0 + 2.25, w: 0.12, d: 2.35 });
       } else if (k === 'elite') {
         props.push({ t: 'palm', x: x0 + 4.5, y: y0 + 4.45, s: 1.1 }, { t: 'tree', x: x0 + 0.4, y: y0 + 4.5, s: 1.05 }, { t: 'flowers', x: x0 + 1.6, y: y0 + 4.6 });
       }
@@ -27,11 +28,19 @@ export const props: Prop[] = [];
   for (const l of LOTS) {
     if (l.zone === 'rakyat') decals.push({ x: l.x + 0.64, y: l.y + l.sz, w: 0.34, d: l.row ? 0.55 : 0.6, col: '#ddd5c4' });
     else if (l.zone === 'cluster') {
-      decals.push({ x: l.x + 0.55, y: l.y + 1.6, w: 0.5, d: l.row ? 0.45 : 0.2, col: '#c9c3b6' });
-      props.push({ t: 'hedge', x: l.x - 0.2, y: l.y + 1.78, w: 0.55, d: 0.12 }, { t: 'flowers', x: l.x + 1.25, y: l.y + 1.8 });
+      const cx0 = l.x - 0.45, front = l.y + l.sz, street = l.y - 0.35 + 4.7;
+      decals.push({ x: cx0 + 0.15, y: front + 0.5, w: 2.2, d: street - front - 0.5, col: '#8fcb72' }); // lawn
+      decals.push({ x: l.x + 0.95, y: front, w: 0.6, d: street - front, col: '#c9c3b6' }); // carport / driveway
+      for (let k = 0; k < 4; k++) decals.push({ x: l.x + 0.25, y: front + 0.15 + k * 0.62, w: 0.36, d: 0.32, col: '#ddd5c4' }); // stepping stones
+      props.push(
+        { t: 'hedge', x: cx0 + 0.15, y: street - 0.16, w: 0.7, d: 0.12 },
+        { t: 'flowers', x: l.x + 0.1, y: front + 0.25 },
+        { t: 'flowers', x: l.x + 1.75, y: front + 0.25 },
+        { t: 'tree', x: cx0 + 2.15, y: street - 0.5, s: 0.62 },
+      );
     } else decals.push({ x: l.x + 0.9, y: l.y + 2.4, w: 0.7, d: 2.1, col: '#c9c3b6' });
   }
-  for (let y = 0; y < MAP_H; y += PER) for (let x = 0; x < MAP_W; x += PER) props.push({ t: 'lamp', x: x + 0.93, y: y + 0.93 });
+  for (let y = 0; y < MAP_H; y += PER) for (const x of ROAD_X) props.push({ t: 'lamp', x: x + 0.93, y: y + 0.93 });
 })();
 
 export const propKey = (p: Prop) => p.x + (p.w ?? 0) / 2 + p.y + (p.d ?? 0) / 2;

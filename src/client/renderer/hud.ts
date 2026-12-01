@@ -14,7 +14,6 @@ function img(url: string) {
   if (!avatars.has(url)) {
     avatars.set(url, null);
     const im = new Image();
-    im.crossOrigin = 'anonymous';
     im.onload = () => avatars.set(url, im);
     im.src = url;
   }

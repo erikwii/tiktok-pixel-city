@@ -1,16 +1,16 @@
 // All tunable numbers live here (GDD: angka placeholder, bisa di-tuning).
 
-export const THEMES = ['modern', 'tropis', 'kolonial', 'jepang', 'joglo'] as const;
+export const THEMES = ['modern', 'joglo', 'tropis', 'jepang', 'kolonial'] as const;
 export type Theme = (typeof THEMES)[number];
 export type Tier = 0 | 1 | 2 | 3 | 4;
 export type LotZone = 'rakyat' | 'cluster' | 'elite';
 
 export const THEME_LABEL: Record<Theme, string> = {
   modern: 'Modern Minimalis',
-  tropis: 'Tropis Bali',
-  kolonial: 'Kolonial Klasik',
-  jepang: 'Jepang',
   joglo: 'Joglo Jawa',
+  tropis: 'Tropis Bali',
+  jepang: 'Jepang',
+  kolonial: 'Kolonial Klasik',
 };
 
 /** Which designs have a paintable accent (`cat <warna>`). */

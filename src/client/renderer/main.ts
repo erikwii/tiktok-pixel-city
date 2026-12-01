@@ -1,5 +1,5 @@
 import { CONFIG } from '../../shared/config';
-import { CIVIC_BX, CIVIC_ORDER, LOT_BY_ID, MAP_H, MAP_W, NBX, NBY, PER, blockKind, footprint, isRoad } from '../../shared/map';
+import { CIVIC_BX, CIVIC_ORDER, LOT_BY_ID, MAP_H, MAP_W, NBX, NBY, PER, ROAD_X, blockKind, colOf, footprint, isRoad } from '../../shared/map';
 import type { CityView, Cutscene } from '../../shared/protocol';
 import { connect } from '../net';
 import { civicKey, civicTileColor, decals, drawCivic, drawProp, propKey, props } from './decor';
@@ -60,11 +60,11 @@ function trackRemovals(next: CityView) {
 /* -------- ambient traffic -------- */
 const rng = mulberry(9);
 const walkers = Array.from({ length: 90 }, () => {
-  const ax = rng() < 0.5, k = Math.floor(rng() * (NBX + 1)) * PER;
+  const ax = rng() < 0.5, k = ax ? Math.floor(rng() * (NBY + 1)) * PER : ROAD_X[Math.floor(rng() * (NBX + 1))];
   return { ax, lane: k + (rng() < 0.5 ? 0.07 : 0.93), p: rng() * MAP_W, v: (rng() < 0.5 ? -1 : 1) * (0.25 + rng() * 0.25), sh: ['#e05a4f', '#4f86e0', '#f2c14e', '#5bbf73', '#b06ad9', '#f28c38', '#f4f4f4', '#2bb3b3'][Math.floor(rng() * 8)] };
 });
 const cars = Array.from({ length: 22 }, () => {
-  const ax = rng() < 0.5, k = Math.floor(rng() * (NBX + 1)) * PER, v = (rng() < 0.5 ? -1 : 1) * (1 + rng() * 0.8);
+  const ax = rng() < 0.5, k = ax ? Math.floor(rng() * (NBY + 1)) * PER : ROAD_X[Math.floor(rng() * (NBX + 1))], v = (rng() < 0.5 ? -1 : 1) * (1 + rng() * 0.8);
   return { ax, lane: k + (v > 0 ? 0.32 : 0.68), p: rng() * MAP_W, v, col: ['#d94b4b', '#3f7fd9', '#3fa45b', '#e0a32b', '#8e5bd1', '#f4f4f1', '#2f3338'][Math.floor(rng() * 7)] };
 });
 const wrap = (v: number, m: number) => ((v % m) + m) % m;
@@ -94,7 +94,7 @@ const clockLabel = (p: number) => {
 function tileColor(x: number, y: number) {
   if (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H) return (x * 7 + y * 13) % 5 === 0 ? '#6aa955' : '#70ae5b';
   if (isRoad(x, y)) return '#5b5f68';
-  const bx = Math.floor(x / PER), by = Math.floor(y / PER), k = blockKind(bx, by), v = (((x * 31 + y * 17) % 7) / 7) * 0.06;
+  const bx = colOf(x), by = Math.floor(y / PER), k = blockKind(bx, by), v = (((x * 31 + y * 17) % 7) / 7) * 0.06;
   const base = k === 'civic' ? civicTileColor[CIVIC_ORDER[by]] : { rakyat: '#86bf6a', cluster: '#7dbb63', elite: '#74b55a' }[k];
   return dk(base, 0.97 + v);
 }
@@ -170,17 +170,17 @@ function renderWorld(T: number, now: number) {
     if (vis(c[0], c[1], 300)) D.push({ k: civicKey(id), f: () => drawCivic(id, { built, goalId, goalPct }) });
   });
   for (const w of walkers) {
-    const p = wrap(w.p + w.v * now, MAP_W), x = w.ax ? p : w.lane, y = w.ax ? w.lane : p, s = P(x, y);
+    const p = wrap(w.p + w.v * now, w.ax ? MAP_W : MAP_H), x = w.ax ? p : w.lane, y = w.ax ? w.lane : p, s = P(x, y);
     if (vis(s[0], s[1])) D.push({ k: x + y, f: () => person(x, y, { shirt: w.sh, walk: true, k: 0.9 }) });
   }
   for (const v of cars) {
-    const p = wrap(v.p + v.v * now, MAP_W), x = v.ax ? p : v.lane, y = v.ax ? v.lane : p, s = P(x, y);
+    const p = wrap(v.p + v.v * now, v.ax ? MAP_W : MAP_H), x = v.ax ? p : v.lane, y = v.ax ? v.lane : p, s = P(x, y);
     if (vis(s[0], s[1])) D.push({ k: x + y, f: () => car(x, y, v.ax, v.col, false, R.night > 0.2) });
   }
   // named NPCs (penonton yang masuk live / share) walk on sidewalks near the camera
   (city?.npcs ?? []).forEach((n, i) => {
     const hsh = hash(n.id), ax = (hsh & 1) === 1;
-    const lx = Math.round(cam.x / PER) * PER + ((hsh >> 3) % 3 - 1) * PER, ly = Math.round(cam.y / PER) * PER + ((hsh >> 5) % 3 - 1) * PER;
+    const ci = ROAD_X.reduce((b, r, j) => (Math.abs(r - cam.x) < Math.abs(ROAD_X[b] - cam.x) ? j : b), 0), lx = ROAD_X[Math.min(NBX, Math.max(0, ci + ((hsh >> 3) % 3 - 1)))], ly = Math.round(cam.y / PER) * PER + ((hsh >> 5) % 3 - 1) * PER;
     const t = wrap(now * 0.3 + (hsh % 100) / 10, 10), off = t < 5 ? t : 10 - t;
     const x = ax ? lx + 0.5 + off : lx + (i % 2 ? 0.07 : 0.93), y = ax ? ly + (i % 2 ? 0.07 : 0.93) : ly + 0.5 + off;
     const s = P(x, y);

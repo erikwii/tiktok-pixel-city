@@ -100,7 +100,19 @@ export type ServerMsg =
   | { t: 'state'; city: CityView }
   | { t: 'cutscene'; cs: Cutscene }
   | { t: 'toast'; text: string; user?: UserRef }
-  | { t: 'log'; line: string };
+  | { t: 'log'; line: string }
+  | { t: 'tiktok'; status: TikTokStatus };
+
+export interface TikTokStatus {
+  state: 'off' | 'connecting' | 'live' | 'reconnecting' | 'offline' | 'error';
+  username: string | null;
+  roomId?: string;
+  detail?: string;
+  since: number;
+  counts: Record<'chat' | 'gift' | 'like' | 'follow' | 'share' | 'member', number>;
+  /** real gifts recorded so far, cheapest first */
+  catalog: GiftDef[];
+}
 
 export type ClientMsg =
   | { t: 'hello'; role: 'renderer' | 'sim' }
@@ -108,4 +120,6 @@ export type ClientMsg =
   | { t: 'live'; on: boolean }
   | { t: 'bot'; on: boolean; rate: number }
   | { t: 'skip' }
-  | { t: 'reset' };
+  | { t: 'reset' }
+  /** connect to a TikTok LIVE room by @username, or disconnect with null */
+  | { t: 'tiktok'; username: string | null };
