@@ -55,12 +55,16 @@ type QItem =
   | (QBase & { kind: 'like'; userId: string })
   | (QBase & { kind: 'share'; userId: string })
   | (QBase & { kind: 'paint'; houseId: string })
+  | (QBase & { kind: 'visit'; userId: string; houseId: string })
   | (QBase & { kind: 'inaug' })
   | (QBase & { kind: 'open'; facilityId: string });
 type NewItem = QItem extends infer T ? (T extends QItem ? Omit<T, 'seq' | 'at'> : never) : never;
 
 /** GDD §3.1: 1 pelantikan · 2 gift (upgrade/renovasi) & peresmian · 3 like & share · 4 pembangunan · 5 acak */
-export const PRIO = { inaug: 1, gift: 2, open: 2, like: 3, share: 3, paint: 3, build: 4 } as const;
+/** queue items shown in the HUD's spotlight strip (same priority level as 100 likes) */
+const SPOTLIGHT_KINDS = new Set<QItem['kind']>(['like', 'visit', 'paint', 'share']);
+
+export const PRIO = { inaug: 1, gift: 2, open: 2, like: 3, share: 3, paint: 3, visit: 3, build: 4 } as const;
 
 export interface GameOptions {
   now?: () => number;
@@ -204,9 +208,12 @@ export class Game {
         const target = [...this.players.values()].find((q) => q.user.name.toLowerCase() === cmd.target);
         const th = target && this.houseOf(target.user.id);
         if (!th || target!.user.id === p.user.id) return;
-        for (const o of this.houses.values()) if (o.visitor?.id === p.user.id) o.visitor = null;
-        th.visitor = { id: p.user.id, until: this.now() + CONFIG.visitMin * 60_000 };
-        this.log(`@${p.user.name} bertamu ke rumah @${target!.user.name}`);
+        // A visit is a spotlight: it waits in the queue at like level; the visitor
+        // arrives (and the 1-minute countdown starts) when its cutscene plays.
+        const ex = this.queue.find((q) => q.kind === 'visit' && q.userId === p.user.id);
+        if (ex && ex.kind === 'visit') ex.houseId = th.id;
+        else this.push({ kind: 'visit', prio: PRIO.visit, userId: p.user.id, houseId: th.id });
+        this.log(`@${p.user.name} mau bertamu ke rumah @${target!.user.name}`);
         return;
       }
       case 'chat': {
@@ -504,7 +511,7 @@ export class Game {
   private base(kind: CutsceneKind, dur: number, now: number): Cutscene {
     return {
       id: ++this.csSeq, kind, startedAt: now, travel: CONFIG.cutscene.travel, dur, houses: [], comment: null,
-      gift: null, mayor: this.seats().mayor, prevMayor: null, facility: null, sharer: null, timerLabel: null, paint: null,
+      gift: null, mayor: this.seats().mayor, prevMayor: null, facility: null, sharer: null, timerMs: null, visitor: null, paint: null,
     };
   }
 
@@ -549,7 +556,7 @@ export class Game {
         h.lastSpotlightAt = now;
         cs.houses.push(this.houseEntry(h, before));
         cs.gift = kind === 'build' ? null : h.lastGift;
-        cs.timerLabel = fmtTime(h.remainingMs);
+        cs.timerMs = h.remainingMs;
         return cs;
       }
       case 'like': {
@@ -561,7 +568,7 @@ export class Game {
         h.lastSpotlightAt = now;
         cs.houses.push(this.houseEntry(h, h.display));
         cs.comment = this.freshComment(p);
-        cs.timerLabel = fmtTime(h.remainingMs);
+        cs.timerMs = h.remainingMs;
         this.maybeQueueLike(p);
         return cs;
       }
@@ -576,6 +583,20 @@ export class Game {
         cs.paint = { from: h.shownPaint, to: h.paint, name: paintName(h.paint) };
         h.shownPaint = h.paint;
         h.lastSpotlightAt = now;
+        cs.houses.push(this.houseEntry(h, h.display));
+        return cs;
+      }
+      case 'visit': {
+        const p = this.players.get(it.userId);
+        const h = this.houses.get(it.houseId);
+        if (!p || !h || !h.display || h.ownerId === p.user.id) return null;
+        const cs = this.base('visit', C.visit, now);
+        for (const o of this.houses.values()) if (o.visitor?.id === p.user.id) o.visitor = null;
+        h.visitor = { id: p.user.id, until: now + (CONFIG.cutscene.travel + CONFIG.visitSec) * 1000 };
+        h.lastSpotlightAt = now;
+        cs.visitor = p.user;
+        cs.comment = this.freshComment(p);
+        cs.timerMs = h.remainingMs;
         cs.houses.push(this.houseEntry(h, h.display));
         return cs;
       }
@@ -633,7 +654,7 @@ export class Game {
     h.lastSpotlightAt = now;
     cs.houses.push(this.houseEntry(h, h.display));
     cs.comment = this.freshComment(this.players.get(h.ownerId));
-    cs.timerLabel = fmtTime(h.remainingMs);
+    cs.timerMs = h.remainingMs;
     return cs;
   }
 
@@ -662,9 +683,13 @@ export class Game {
     const mayorP = s.mayor ? this.players.get(s.mayor.user.id) : undefined;
     const users = (kind: 'reveal' | 'like') =>
       this.queue
-        .filter((q) => q.kind === kind && (kind === 'like' || (q.kind === 'reveal' && q.reason === 'build')))
+        .filter((q) => (kind === 'reveal' ? q.kind === 'reveal' && q.reason === 'build' : SPOTLIGHT_KINDS.has(q.kind)))
         .sort((a, b) => a.seq - b.seq)
-        .map((q) => (q.kind === 'like' ? this.players.get(q.userId)?.user : q.kind === 'reveal' ? this.players.get(this.houses.get(q.houseId)?.ownerId ?? '')?.user : undefined))
+        .map((q) => {
+          if (q.kind === 'like' || q.kind === 'visit' || q.kind === 'share') return this.players.get(q.userId)?.user;
+          if (q.kind === 'reveal' || q.kind === 'paint') return this.players.get(this.houses.get(q.houseId)?.ownerId ?? '')?.user;
+          return undefined;
+        })
         .filter((u): u is UserRef => !!u);
     const build = users('reveal');
     const like = users('like');
@@ -679,6 +704,7 @@ export class Game {
           id: h.id, owner: owner.user, ...h.display!, paint: h.shownPaint, followed: owner.followed,
           remainingSec: Math.ceil(h.remainingMs / 1000), grace: h.grace,
           visitor: h.visitor ? this.players.get(h.visitor.id)?.user ?? null : null,
+          visitorUntil: h.visitor?.until ?? 0,
         };
       }),
       reserved: houses.filter((h) => h.lotId && (!h.display || h.display.lotId !== h.lotId))

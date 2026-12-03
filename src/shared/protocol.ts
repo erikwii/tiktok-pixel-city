@@ -21,6 +21,8 @@ export interface GiftDef {
   id: string;
   name: string;
   coins: number;
+  /** gift icon (proxied URL); placeholders have none */
+  image?: string;
   tier: Tier;
   theme: Theme | null;
 }
@@ -39,6 +41,8 @@ export interface HouseView extends HouseSnap {
   remainingSec: number;
   grace: boolean;
   visitor: UserRef | null;
+  /** server time (ms) when the visitor leaves */
+  visitorUntil: number;
 }
 
 export interface SeatView {
@@ -69,7 +73,7 @@ export interface CityView {
   gifts: GiftDef[];
 }
 
-export type CutsceneKind = 'build' | 'montage' | 'upgrade' | 'renov' | 'like' | 'random' | 'inaug' | 'share' | 'paint' | 'open' | 'idle';
+export type CutsceneKind = 'build' | 'montage' | 'upgrade' | 'renov' | 'like' | 'random' | 'inaug' | 'share' | 'paint' | 'visit' | 'open' | 'idle';
 
 export interface CutsceneHouse {
   houseId: string;
@@ -93,7 +97,10 @@ export interface Cutscene {
   prevMayor: SeatView | null;
   facility: { id: string; name: string; icon: string; top: SeatView[] } | null;
   sharer: UserRef | null;
-  timerLabel: string | null;
+  /** house timer (ms) when the cutscene started; the renderer counts it down live */
+  timerMs: number | null;
+  /** visit cutscene: who visits (the house in `houses[0]` is the one visited) */
+  visitor: UserRef | null;
   /** paint cutscene: old colour (null = original) → new colour */
   paint: { from: string | null; to: string; name: string } | null;
 }

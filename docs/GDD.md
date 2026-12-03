@@ -69,7 +69,7 @@ Setiap jenis gift punya **tier tetap dan tema tetap** di file konfigurasi. Jadi 
 **Kenapa begini:** satu aksi (kirim gift) sudah cukup untuk memilih tema, jadi tidak perlu perintah `tema` atau gift "Renovasi" khusus. Setiap gift juga punya efek yang tetap dan bisa ditebak, sesuai aturan TikTok (§10).
 
 **Hal yang perlu disiapkan:**
-- **Papan info gift**: panel kecil yang bergiliran setiap ±20 detik menampilkan "🎁 gift X = Rumah Cluster tema Jepang" untuk satu tier. Penonton perlu tahu gift mana menghasilkan apa. Host juga bisa menyematkan komentar berisi daftarnya.
+- **Papan info gift**: panel kecil yang bergiliran setiap ±20 detik, satu tier sekali tampil ("🎁 KIRIM → CLUSTER"). Isinya **ikon + nama gift** yang harus dikirim beserta temanya (bukan jumlah koin), karena penonton memilih gift dari ikonnya di panel gift TikTok. Penonton perlu tahu gift mana menghasilkan apa. Host juga bisa menyematkan komentar berisi daftarnya.
 - **Katalog gift tidak selalu cukup**: kalau satu tier punya kurang dari 5 gift, beberapa tema boleh berbagi gift atau tidak tersedia di tier itu. Tema yang tidak tersedia tetap bisa didapat lewat renovasi dari tier yang lebih rendah. Server **mencatat otomatis** setiap gift yang masuk (ID, nama, nilai koin), lalu host memetakannya di panel admin.
 - Gift yang belum dipetakan: berlaku sebagai gift tier sesuai nilai koinnya, tanpa mengubah tema (atau, untuk rumah baru, memakai tema berikutnya dalam urutan tetap).
 
@@ -110,7 +110,8 @@ Setiap jenis gift punya **tier tetap dan tema tetap** di file konfigurasi. Jadi 
 ### 3.1 Prioritas (tertinggi → terendah)
 1. **Pelantikan Wali Kota baru**: cutscene sekitar 4 detik.
 2. **Upgrade / Renovasi karena gift**: disorot setelah sorotan yang berjalan selesai (tidak memotong di tengah), dengan animasi renovasi/pindah kawasan.
-3. **Antrian 100 like**: 10 detik per rumah. Share dan sorotan `cat` ada di level yang sama.
+3. **Antrian sorotan**: 100 like (10 detik per rumah), kunjungan, share, dan sorotan `cat`. Semuanya tampil di strip 🎥 pada HUD.
+   - Timer rumah di kartu sorotan **menghitung mundur real time** selama cutscene (saat live).
 4. **Antrian pembangunan**: 5 detik per rumah (1 dtk melambai → 3 dtk membangun → 1 dtk bersorak).
 5. **Sorotan acak**: 10 detik, hanya kalau semua antrian kosong.
 
@@ -205,7 +206,7 @@ Aturan umum: cutscene tidak memotong cutscene lain yang sedang berjalan, kecuali
 | Perintah / event | Detail | Batasan |
 |---|---|---|
 | `cat <warna>` | Lihat §2.5. | Cooldown 30 dtk |
-| `kunjungi @user` | Karakter kamu muncul sebagai tamu di depan rumah @user setiap kali rumah itu disorot, selama 10 menit. | 1 kunjungan aktif per akun; @user harus punya rumah |
+| `kunjungi @user` | Masuk **antrian sorotan** (setara 100 like). Saat gilirannya, kamera ke rumah @user, tamu berjalan dari jalan ke depan rumah, pemilik melambai, banner "ADA TAMU!" (+ komentar terakhir tamu). Setelah itu tamu tetap berdiri di depan rumah selama **1 menit** dengan hitung mundur `🏠 0:59` di atas kepalanya. | 1 kunjungan per akun (kunjungan baru menggantikan yang lama); @user harus punya rumah |
 | Follow | Papan nama emas (§6.1). | Sekali per akun |
 | Share | Lihat §6.2. | |
 | Masuk live | NPC bernama berjalan-jalan 60 detik. | Maksimal 15 NPC bernama di layar |

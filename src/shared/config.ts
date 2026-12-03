@@ -84,7 +84,8 @@ export const CONFIG = {
   commentTtlSec: 60,
   shareBonusMin: 1,
   shareBonusMaxPerSession: 3,
-  visitMin: 10,
+  /** how long a visitor stays at the house they visit (countdown shown above them) */
+  visitSec: 60,
   npcJoinSec: 60,
   npcShareSec: 120,
   maxNamedNpc: 15,
@@ -103,6 +104,7 @@ export const CONFIG = {
     inaug: 7.5,
     share: 5,
     paint: 5,
+    visit: 6,
     open: 8,
     idle: 6,
   },

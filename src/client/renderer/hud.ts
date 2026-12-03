@@ -135,11 +135,11 @@ function queue(city: CityView) {
   q.build.forEach((u, i) => avatar(u, x + 58 + i * 30, y + 21, 14));
   if (q.buildTotal > 3) txt('+' + (q.buildTotal - 3), x + 142, y + 21, 16, '#c9cbd3', 700);
   if (!q.buildTotal) txt('–', x + 50, y + 21, 16, '#8f939c', 700);
-  txt('❤️', x + 186, y + 21, 18);
+  txt('🎥', x + 186, y + 21, 18); // spotlight queue: likes, visits, paint, share
   q.like.forEach((u, i) => avatar(u, x + 224 + i * 30, y + 21, 14));
   if (q.likeTotal > 3) txt('+' + (q.likeTotal - 3), x + 308, y + 21, 16, '#c9cbd3', 700);
   if (!q.likeTotal) txt('–', x + 216, y + 21, 16, '#8f939c', 700);
-  txt(city.waiting ? `⏳ ${city.waiting} menunggu kavling` : '🎲 acak bila kosong', x + 340, y + 21, 14, '#9aa3b8', 600);
+  if (city.waiting) txt(`⏳ ${city.waiting} menunggu kavling`, x + 340, y + 21, 14, '#9aa3b8', 600);
 }
 function clock(label: string) {
   pill(544, 336, 160, 42, 21, 'rgba(14,17,26,.8)');
@@ -202,12 +202,18 @@ function giftBoard(gifts: GiftDef[], now: number) {
   const tiers = [1, 2, 3, 4], tier = tiers[Math.floor(now / 20) % tiers.length];
   const list = gifts.filter((g) => g.tier === tier && g.theme).slice(0, 5);
   if (!list.length) return;
-  const x = 496, y = 872, w = 212, h = 40 + list.length * 30;
+  // Viewers see *which gift to send* (its icon + name), not a coin price.
+  const x = 496, y = 872, w = 212, row = 42, h = 40 + list.length * row;
   pill(x, y, w, h, 16, 'rgba(14,17,26,.8)');
-  txt(`🎁 GIFT T${tier} → ${tier === 1 ? 'CLUSTER' : 'ELITE'}`, x + 14, y + 22, 13, '#f5c542', 800);
+  txt(`🎁 KIRIM → ${['', 'CLUSTER', 'ELITE', 'VILLA', 'MANSION'][tier]}`, x + 14, y + 22, 13, '#f5c542', 800);
   list.forEach((g, i) => {
-    txt(`${g.coins}🪙`, x + 14, y + 52 + i * 30, 15, '#7ee0a1', 800);
-    txt(THEME_LABEL[g.theme!], x + 72, y + 52 + i * 30, 15, '#fff', 600);
+    const ry = y + 58 + i * row, im = g.image ? img(g.image) : null;
+    pill(x + 12, ry - 17, 34, 34, 9, 'rgba(255,255,255,.1)');
+    if (im) c.drawImage(im, x + 14, ry - 15, 30, 30);
+    else txt('🎁', x + 29, ry + 1, 20, '#fff', 400, 'center');
+    const name = g.name.length > 15 ? g.name.slice(0, 14) + '…' : g.name;
+    txt(name, x + 54, ry - 7, 14.5, '#fff', 800);
+    txt(THEME_LABEL[g.theme!], x + 54, ry + 11, 12.5, '#9fb0c8', 600);
   });
 }
 

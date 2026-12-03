@@ -2,111 +2,309 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<title>Pixel City · Simulator</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f4f4f4">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400..700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<title>Pixel City · Panel Host</title>
 <style>
-:root{color-scheme:dark}
-body{margin:0;background:#111318;color:#e9e7e2;font:14px/1.45 system-ui,-apple-system,sans-serif}
-header{display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid #2a2e37;flex-wrap:wrap}
-h1{font-size:17px;margin:0}
-a{color:#9cc3ff}
-main{display:grid;grid-template-columns:minmax(380px,1fr) minmax(340px,440px);gap:18px;padding:16px 18px}
-section{background:#1a1d24;border:1px solid #2c303a;border-radius:12px;padding:12px 14px;margin-bottom:14px}
-h2{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:#9aa3b8;margin:0 0 10px}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
-button{background:#262a33;color:#e9e7e2;border:1px solid #3a3f4b;border-radius:8px;padding:6px 10px;font:inherit;cursor:pointer}
-button:hover{background:#2f3440}
-button.on{background:#2f5a3a;border-color:#4b8f5c}
-button.warn{border-color:#8f4b4b}
-input,select{background:#0f1115;color:#e9e7e2;border:1px solid #3a3f4b;border-radius:8px;padding:6px 8px;font:inherit}
-.gifts{display:grid;grid-template-columns:auto repeat(5,1fr);gap:6px;align-items:center}
-.gifts button{font-size:12px;padding:5px 4px}
-.muted{color:#8f939c;font-size:12.5px}
-#status{font-size:12.5px;padding:3px 8px;border-radius:99px;background:#5a2a2a}
-#status.ok{background:#24543a}
-#log{height:300px;overflow:auto;font:12px/1.5 ui-monospace,Menlo,monospace;background:#0f1115;border-radius:8px;padding:8px}
-.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:13px}
-.kv b{color:#9aa3b8;font-weight:600}
-#users button{font-size:12px;padding:3px 8px}
-.pill{font-size:12.5px;padding:3px 8px;border-radius:99px;background:#33363f}
-.pill.live{background:#24543a}.pill.wait{background:#5a4a1f}.pill.err{background:#5a2a2a}
-.cat{display:grid;grid-template-columns:1fr auto auto;gap:2px 12px;font-size:12.5px;max-height:220px;overflow:auto;margin-top:6px}
-details summary{cursor:pointer;margin-top:6px}
+/* Operator console (ui-ux-pro-max layout, density 8; colour and type from the tasteskill deal).
+   One button family, one card style, one radius scale; status colours carry meaning only. */
+:root {
+  color-scheme: light;
+  /* tasteskill deal: palette white-link-blue (sheet and biro), type Outfit + DM Mono, radius soft.
+     Neutral greys carry the panel; blue is the one action colour; red is kept for LIVE and danger. */
+  --bg: #f4f4f4;
+  --card: #ffffff;
+  --muted: #f4f4f4;
+  --line: #e4e4e4;
+  --line-strong: #d2d2d2;
+  --fg: #111111;
+  --fg-2: #3d3d3d;
+  --fg-3: #6b6b6b;
+  --accent: #1a4be0;
+  --on-accent: #ffffff;
+  --warn: #b45309;
+  --danger: #d92d20;
+  --ok: #15803d;
+  --ring: #1a4be0;
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --gap: 16px;
+  --font: "Outfit", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "DM Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --ease: cubic-bezier(.2, .7, .2, 1);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 var(--font); -webkit-font-smoothing: antialiased; }
+svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+/* ---------- top bar ---------- */
+.top { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 12px; padding: 12px 24px; background: rgba(255, 255, 255, .94); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 16px; margin-right: auto; }
+.brand-mark { width: 28px; height: 28px; border-radius: var(--r-sm); background: var(--fg); display: grid; place-items: center; color: #fff; }
+.brand small { color: var(--fg-3); font-weight: 500; font-size: 13px; }
+
+/* ---------- layout ---------- */
+.page { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: var(--gap); padding: var(--gap) 24px 32px; max-width: 1600px; margin: 0 auto; }
+.col { display: grid; gap: var(--gap); align-content: start; min-width: 0; }
+.side { position: sticky; top: 76px; max-height: calc(100vh - 92px); grid-template-rows: auto minmax(0, 1fr); }
+@media (max-width: 1080px) { .page { grid-template-columns: 1fr; } .side { position: static; max-height: none; } }
+
+/* ---------- cards ---------- */
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 18px 20px; min-width: 0; }
+.card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.card-head h2 { font-size: 15px; font-weight: 600; margin: 0; }
+.card-head .hint { margin-left: auto; color: var(--fg-3); font-size: 13px; }
+.sub { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--fg-3); margin: 18px 0 8px; }
+.sub:first-of-type { margin-top: 0; }
+.note { color: var(--fg-3); font-size: 13px; margin: 10px 0 0; }
+
+/* ---------- controls: one button family ---------- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 14px; border-radius: var(--r-md); border: 1px solid var(--line-strong); background: var(--card); color: var(--fg); font: 500 14px/1 inherit; font-family: inherit; text-decoration: none; cursor: pointer; transition: background .18s var(--ease), border-color .18s var(--ease), transform .12s var(--ease); white-space: nowrap; }
+.btn:hover { background: var(--muted); border-color: #b8b8b8; }
+.btn:active { transform: translateY(1px) scale(.98); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.primary:hover { background: #1440c2; border-color: #1440c2; }
+.btn.danger { background: transparent; border-color: rgba(217, 45, 32, .4); color: var(--danger); }
+.btn.danger:hover { background: rgba(217, 45, 32, .07); }
+.btn.ghost { background: transparent; border-color: transparent; color: var(--fg-2); }
+.btn.ghost:hover { background: var(--muted); }
+.btn.live-on { background: var(--danger); border-color: var(--danger); color: #fff; }
+.btn.live-on:hover { background: #b42318; }
+.btn[aria-pressed="true"] { background: rgba(26, 75, 224, .07); border-color: var(--accent); color: var(--accent); }
+.btn.sm { min-height: 32px; padding: 0 10px; font-size: 13px; border-radius: var(--r-sm); }
+:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.row + .row { margin-top: 8px; }
+.split { display: flex; gap: 8px; }
+.split > .field { flex: 1; }
+
+.field { display: flex; align-items: center; min-height: 40px; background: var(--card); border: 1px solid var(--line-strong); border-radius: var(--r-md); padding: 0 12px; gap: 6px; transition: border-color .18s var(--ease); min-width: 0; }
+.field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(26, 75, 224, .12); }
+.field > span { color: var(--fg-3); font-weight: 500; }
+.field input { flex: 1; min-width: 0; background: none; border: 0; color: var(--fg); font: inherit; outline: none; height: 38px; }
+label.lbl { display: block; font-size: 13px; font-weight: 500; color: var(--fg-2); margin-bottom: 6px; }
+
+/* ---------- status pills ---------- */
+.pill { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 11px; border-radius: 99px; font-size: 13px; font-weight: 500; background: var(--muted); color: var(--fg-2); border: 1px solid var(--line); white-space: nowrap; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--fg-3); }
+.pill.ok { background: #fff; color: var(--fg-2); } .pill.ok .dot { background: var(--ok); }
+.pill.wait { background: #fff; color: var(--warn); } .pill.wait .dot { background: var(--warn); }
+.pill.err { background: #fff; color: var(--danger); } .pill.err .dot { background: var(--danger); }
+.pill.live { background: var(--danger); border-color: var(--danger); color: #fff; } .pill.live .dot { background: #fff; animation: blink 1.4s infinite; }
+@keyframes blink { 50% { opacity: .25; } }
+
+/* ---------- stats ---------- */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
+.stat { background: var(--muted); border: 1px solid var(--line); border-radius: var(--r-md); padding: 10px 12px; min-width: 0; }
+.stat b { display: block; font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 20px; font-weight: 500; line-height: 1.2; }
+.stat span { font-size: 12px; color: var(--fg-3); }
+
+/* ---------- viewer actions ---------- */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; min-height: 0; }
+.chips:empty { display: none; }
+.chip { height: 28px; padding: 0 10px; border-radius: 99px; border: 1px solid var(--line-strong); background: transparent; color: var(--fg-2); font: 500 12.5px inherit; font-family: inherit; cursor: pointer; transition: background .18s var(--ease); }
+.chip:hover { background: var(--muted); }
+.chip[aria-current="true"] { border-color: var(--accent); color: var(--accent); background: rgba(26, 75, 224, .06); }
+.actions { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 8px; }
+.actions .btn { justify-content: flex-start; min-width: 0; white-space: normal; text-align: left; line-height: 1.25; padding-top: 8px; padding-bottom: 8px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.swatch { width: 40px; height: 40px; border-radius: var(--r-md); border: 2px solid rgba(0, 0, 0, .08); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .06); cursor: pointer; transition: transform .12s var(--ease), border-color .18s var(--ease); }
+.swatch:hover { transform: translateY(-2px); border-color: rgba(0, 0, 0, .35); }
+.swatch:active { transform: scale(.94); }
+
+/* ---------- gift matrix ---------- */
+.matrix { width: 100%; border-collapse: separate; border-spacing: 6px; margin: -6px; table-layout: fixed; }
+.matrix th { font-size: 12.5px; font-weight: 500; color: var(--fg-3); text-align: left; padding: 0 2px; }
+.matrix th[scope="row"] { width: 150px; color: var(--fg-2); }
+.matrix th[scope="row"] small { display: block; color: var(--fg-3); font-weight: 500; }
+.matrix td .btn { width: 100%; padding: 0 8px; }
+.matrix-wrap { overflow-x: auto; }
+.stepper { display: inline-flex; align-items: center; border: 1px solid var(--line-strong); border-radius: var(--r-md); overflow: hidden; }
+.stepper button { width: 36px; height: 36px; background: var(--card); color: var(--fg); border: 0; font-size: 18px; cursor: pointer; }
+.stepper button:hover { background: var(--muted); }
+.stepper input { width: 48px; height: 36px; text-align: center; background: var(--card); color: var(--fg); border: 0; border-left: 1px solid var(--line); border-right: 1px solid var(--line); font: 500 14px var(--mono); }
+
+/* ---------- range ---------- */
+input[type="range"] { accent-color: var(--accent); width: 160px; }
+
+/* ---------- city panel ---------- */
+.kv { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 8px 12px; font-size: 14px; margin: 0; }
+.kv dt { color: var(--fg-3); }
+.kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.bar { height: 6px; background: var(--muted); border-radius: 99px; overflow: hidden; margin-top: 6px; }
+.bar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; transition: width .4s var(--ease); }
+.seat { display: flex; align-items: center; gap: 8px; }
+.seat em { font-style: normal; color: var(--fg-3); font-size: 13px; }
+.empty { color: var(--fg-3); }
+
+/* ---------- log ---------- */
+.logcard { display: flex; flex-direction: column; min-height: 320px; }
+#log { flex: 1; min-height: 0; overflow: auto; font: 12.5px/1.6 var(--mono); background: var(--muted); border: 1px solid var(--line); border-radius: var(--r-md); padding: 10px 12px; }
+#log div { display: grid; grid-template-columns: 62px 1fr; gap: 8px; }
+#log time { color: var(--fg-3); }
+
+/* ---------- catalog ---------- */
+details summary { cursor: pointer; color: var(--fg-2); font-size: 13.5px; font-weight: 500; margin-top: 14px; list-style: none; display: flex; align-items: center; gap: 6px; }
+details summary::-webkit-details-marker { display: none; }
+details summary::before { content: '›'; transition: transform .18s var(--ease); display: inline-block; }
+details[open] summary::before { transform: rotate(90deg); }
+.cat { margin-top: 10px; max-height: 260px; overflow: auto; border: 1px solid var(--line); border-radius: var(--r-md); }
+.cat table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.cat td { padding: 6px 10px; border-top: 1px solid var(--line); }
+.cat tr:first-child td { border-top: 0; }
+.cat img { width: 24px; height: 24px; vertical-align: middle; margin-right: 6px; border-radius: 4px; }
+.cat .muted { color: var(--fg-3); }
+
+@media (max-width: 640px) {
+  .top, .page { padding-left: 14px; padding-right: 14px; }
+  .top { flex-wrap: wrap; row-gap: 8px; }
+  .top .hide-sm { display: none; }
+  .brand { white-space: nowrap; }
+  .split { flex-wrap: wrap; }
+  .split > .field { flex-basis: 100%; }
+  .split > .btn { flex: 1; }
+  .card-head { flex-wrap: wrap; }
+  .card { padding: 16px; }
+  .actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
-<header>
-  <h1>🏙 Pixel City · Simulator</h1>
-  <span id="status">terputus</span>
-  <a href="/" target="_blank">Buka renderer ↗</a>
-  <span class="muted">Event palsu dikirim ke server persis seperti event TikTok LIVE.</span>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-radio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M8 8a6 6 0 0 0 0 8M16 8a6 6 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/></symbol>
+  <symbol id="i-skip" viewBox="0 0 24 24"><path d="M5 5l10 7-10 7z"/><path d="M19 5v14"/></symbol>
+  <symbol id="i-bot" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 14h.01M15 14h.01"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16.5 14.2c2.6.4 4.5 2.6 4.5 5.3"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v5h5"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.3a4.2 4.2 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.6 6 .6-4.5 4.1 1.3 6-5.4-3.1-5.4 3.1 1.3-6-4.5-4.1 6-.6z"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M4 13v6h16v-6"/><path d="M8 7l4-4 4 4M12 3v12"/></symbol>
+  <symbol id="i-join" viewBox="0 0 24 24"><path d="M14 4h5v16h-5"/><path d="M10 8l4 4-4 4M3 12h11"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M21 3L3 10.5l7 3 3 7z"/><path d="M10 13.5L21 3"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+  <symbol id="i-dice" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 8.5h.01M15.5 15.5h.01M15.5 8.5h.01M8.5 15.5h.01"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v6H4V6h6"/></symbol>
+  <symbol id="i-gift" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="5" rx="1"/><path d="M5 13v8h14v-8M12 8v13"/><path d="M12 8C10 4 6.5 4 6.5 6.2S9.5 8 12 8zm0 0c2-4 5.5-4 5.5-1.8S14.5 8 12 8z"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></symbol>
+</svg>
+
+<header class="top">
+  <div class="brand"><span class="brand-mark"><svg class="i" style="width:16px;height:16px"><use href="#i-home"/></svg></span>Pixel City <small class="hide-sm">Panel Host</small></div>
+  <span id="status" class="pill err" role="status"><span class="dot"></span><span>Server terputus</span></span>
+  <span id="liveState" class="pill" role="status"><span class="dot"></span><span>Tidak live</span></span>
+  <button id="skip" class="btn ghost hide-sm" type="button" title="Lewati cutscene yang sedang tayang"><svg class="i"><use href="#i-skip"/></svg>Lewati cutscene</button>
+  <a class="btn" href="/" target="_blank" rel="noopener"><svg class="i"><use href="#i-ext"/></svg>Buka overlay</a>
 </header>
-<main>
-  <div>
-    <section>
-      <h2>📡 TikTok LIVE</h2>
-      <div class="row">
-        <label>@<input id="ttUser" placeholder="username host" size="16"></label>
-        <button id="ttConnect">Sambungkan</button>
-        <button id="ttStop" class="warn">Putuskan</button>
-        <span id="ttState" class="pill">mati</span>
+
+<main class="page">
+  <div class="col">
+    <!-- TikTok connection -->
+    <section class="card" aria-labelledby="h-tt">
+      <div class="card-head"><svg class="i"><use href="#i-radio"/></svg><h2 id="h-tt">Sambungan TikTok LIVE</h2><span id="ttState" class="pill hint" role="status"><span class="dot"></span><span>Belum tersambung</span></span></div>
+      <label class="lbl" for="ttUser">Username host</label>
+      <div class="split">
+        <div class="field"><span>@</span><input id="ttUser" placeholder="namahost" autocomplete="off" spellcheck="false"></div>
+        <button id="ttConnect" class="btn primary" type="button"><svg class="i"><use href="#i-plug"/></svg>Sambungkan</button>
+        <button id="ttStop" class="btn" type="button">Putuskan</button>
       </div>
-      <div class="muted" id="ttDetail">Hanya membaca event live publik. Tidak perlu (dan jangan pernah masukkan) password atau cookie TikTok.</div>
-      <div class="muted" id="ttCounts"></div>
-      <details id="ttCat"><summary class="muted">Katalog gift terekam (<span id="ttCatN">0</span>) → tier &amp; tema</summary><div id="ttCatList" class="cat"></div></details>
+      <p class="note" id="ttDetail">Hanya membaca event live publik. Jangan pernah memasukkan password atau cookie TikTok di sini.</p>
+      <div class="stats" id="ttCounts" style="margin-top:14px">
+        <div class="stat"><b data-k="chat">0</b><span>Komen</span></div>
+        <div class="stat"><b data-k="gift">0</b><span>Gift</span></div>
+        <div class="stat"><b data-k="like">0</b><span>Like</span></div>
+        <div class="stat"><b data-k="follow">0</b><span>Follow</span></div>
+        <div class="stat"><b data-k="share">0</b><span>Share</span></div>
+        <div class="stat"><b data-k="member">0</b><span>Masuk</span></div>
+      </div>
+      <details id="ttCat"><summary><span>Katalog gift terekam · <span id="ttCatN" class="num">0</span> gift</span></summary>
+        <div class="cat"><table><tbody id="ttCatList"><tr><td class="muted">Belum ada gift dari live. Gift tercatat otomatis begitu ada yang mengirim.</td></tr></tbody></table></div>
+      </details>
     </section>
-    <section>
-      <h2>Sesi</h2>
-      <div class="row">
-        <button id="live">▶️ Mulai LIVE</button>
-        <button id="bot">🤖 Bot penonton: mati</button>
-        <label class="muted">event/detik <input id="rate" type="range" min="0.5" max="20" step="0.5" value="3"> <span id="rateV">3</span></label>
+
+    <!-- Viewer simulation -->
+    <section class="card" aria-labelledby="h-viewer">
+      <div class="card-head"><svg class="i"><use href="#i-users"/></svg><h2 id="h-viewer">Simulasi penonton</h2><span class="hint">Event palsu, diproses persis seperti event TikTok</span></div>
+      <label class="lbl" for="user">Penonton</label>
+      <div class="split">
+        <div class="field"><span>@</span><input id="user" value="andi.p" autocomplete="off" spellcheck="false"></div>
+        <button id="rnd" class="btn" type="button"><svg class="i"><use href="#i-dice"/></svg>Nama acak</button>
       </div>
-      <div class="row">
-        <button id="skip">⏭ Lewati cutscene</button>
-        <button id="mass10">👥 10 orang "bangun"</button>
-        <button id="mass40">👥 40 orang "bangun"</button>
-        <button id="reset" class="warn">♻️ Reset kota</button>
+      <div class="chips" id="users" style="margin-top:8px" aria-label="Penonton terakhir"></div>
+
+      <p class="sub">Aksi</p>
+      <div class="actions">
+        <button class="btn" data-c="bangun" type="button"><svg class="i"><use href="#i-home"/></svg>Komen "bangun"</button>
+        <button id="like100" class="btn" type="button"><svg class="i"><use href="#i-heart"/></svg>+100 like</button>
+        <button id="like10" class="btn" type="button"><svg class="i"><use href="#i-heart"/></svg>+10 like</button>
+        <button id="follow" class="btn" type="button"><svg class="i"><use href="#i-star"/></svg>Follow</button>
+        <button id="share" class="btn" type="button"><svg class="i"><use href="#i-share"/></svg>Share</button>
+        <button id="join" class="btn" type="button"><svg class="i"><use href="#i-join"/></svg>Masuk live</button>
+      </div>
+
+      <p class="sub">Komentar</p>
+      <div class="split">
+        <div class="field"><label class="sr-only" for="chat">Komentar</label><input id="chat" placeholder="Tulis komentar lalu Enter" autocomplete="off"></div>
+        <button id="send" class="btn" type="button"><svg class="i"><use href="#i-send"/></svg>Kirim</button>
+      </div>
+
+      <p class="sub">Cat rumah</p>
+      <div class="swatches" id="swatches"></div>
+
+      <p class="sub">Kunjungi rumah</p>
+      <div class="split">
+        <div class="field"><span>@</span><label class="sr-only" for="visit">Username yang dikunjungi</label><input id="visit" placeholder="teman" autocomplete="off" spellcheck="false"></div>
+        <button id="visitBtn" class="btn" type="button"><svg class="i"><use href="#i-pin"/></svg>Kunjungi</button>
       </div>
     </section>
-    <section>
-      <h2>Penonton</h2>
-      <div class="row">
-        <label>@<input id="user" value="andi.p" size="14"></label>
-        <button id="rnd">🎲 nama acak</button>
+
+    <!-- Gifts -->
+    <section class="card" aria-labelledby="h-gift">
+      <div class="card-head"><svg class="i"><use href="#i-gift"/></svg><h2 id="h-gift">Kirim gift (tier × tema)</h2>
+        <span class="hint" style="display:flex;align-items:center;gap:8px">Combo
+          <span class="stepper"><button type="button" id="repMinus" aria-label="Kurangi combo">−</button><input id="repeat" type="number" min="1" max="99" value="1" aria-label="Jumlah combo"><button type="button" id="repPlus" aria-label="Tambah combo">+</button></span>
+        </span>
       </div>
-      <div class="row" id="users"></div>
-      <div class="row">
-        <button data-c="bangun">🏗 bangun</button>
-        <button id="like100">❤️ +100 like</button>
-        <button id="like10">❤️ +10 like</button>
-        <button id="follow">⭐ follow</button>
-        <button id="share">🚚 share</button>
-        <button id="join">👋 masuk live</button>
-      </div>
-      <div class="row">
-        <input id="chat" placeholder="komentar…" size="26"><button id="send">💬 kirim</button>
-      </div>
-      <div class="row">
-        <select id="paint"><option>merah</option><option>biru</option><option>hijau</option><option>kuning</option><option>ungu</option><option>pink</option><option>tosca</option><option>hitam</option><option>putih</option></select><button id="paintBtn">🎨 cat</button>
-        <input id="visit" placeholder="@teman" size="12"><button id="visitBtn">🏠 kunjungi</button>
-      </div>
+      <div class="matrix-wrap"><table class="matrix" id="gifts"></table></div>
     </section>
-    <section>
-      <h2>Gift (tier × tema)</h2>
-      <div class="row"><label class="muted">jumlah combo <input id="repeat" type="number" min="1" max="99" value="1" style="width:60px"></label></div>
-      <div class="gifts" id="gifts"></div>
+
+    <!-- Load test -->
+    <section class="card" aria-labelledby="h-load">
+      <div class="card-head"><svg class="i"><use href="#i-bot"/></svg><h2 id="h-load">Uji beban</h2></div>
+      <div class="row">
+        <button id="bot" class="btn" type="button" aria-pressed="false"><svg class="i"><use href="#i-bot"/></svg>Bot penonton</button>
+        <label class="lbl" for="rate" style="margin:0 0 0 6px">Kecepatan</label>
+        <input id="rate" type="range" min="0.5" max="20" step="0.5" value="3"><span class="num" style="min-width:64px"><span id="rateV">3</span> event/dtk</span>
+      </div>
+      <div class="row">
+        <button id="mass10" class="btn" type="button"><svg class="i"><use href="#i-users"/></svg>10 orang "bangun"</button>
+        <button id="mass40" class="btn" type="button"><svg class="i"><use href="#i-users"/></svg>40 orang "bangun"</button>
+        <button id="reset" class="btn danger" type="button" style="margin-left:auto"><svg class="i"><use href="#i-reset"/></svg>Reset kota</button>
+      </div>
     </section>
   </div>
-  <div>
-    <section>
-      <h2>Kota</h2>
-      <div class="kv" id="city"></div>
+
+  <aside class="col side">
+    <section class="card" aria-labelledby="h-city">
+      <div class="card-head"><h2 id="h-city">Status kota</h2>
+        <button id="live" class="btn sm primary hint" type="button" style="color:var(--on-accent)"><svg class="i"><use href="#i-play"/></svg>Mulai LIVE</button>
+      </div>
+      <div id="city"></div>
     </section>
-    <section>
-      <h2>Log</h2>
-      <div id="log"></div>
+    <section class="card logcard" aria-labelledby="h-log">
+      <div class="card-head"><h2 id="h-log">Log</h2><button id="clearLog" class="btn sm ghost hint" type="button">Bersihkan</button></div>
+      <div id="log" role="log" aria-live="off"></div>
     </section>
-  </div>
+  </aside>
 </main>
 <script type="module" src="/build/sim.js"></script>
 </body>

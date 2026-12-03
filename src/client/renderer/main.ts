@@ -1,5 +1,5 @@
 import { CONFIG } from '../../shared/config';
-import { CIVIC_BX, CIVIC_ORDER, LOT_BY_ID, MAP_H, MAP_W, NBX, NBY, PER, ROAD_X, blockKind, colOf, footprint, isRoad } from '../../shared/map';
+import { CIVIC_BX, CIVIC_ORDER, LOT_BY_ID, MAP_H, MAP_W, COL_LAND, NBX, NBY, PER, ROAD_X, blockKind, colOf, footprint, isRoad } from '../../shared/map';
 import type { CityView, Cutscene } from '../../shared/protocol';
 import { connect } from '../net';
 import { civicKey, civicTileColor, decals, drawCivic, drawProp, propKey, props } from './decor';
@@ -8,7 +8,7 @@ import { poof } from './fx';
 import { drawHouse, drawYard, houseRect, lotSign, type RenderHouse } from './houses';
 import { CH, CW, drawHud, setHudCtx, toasts } from './hud';
 import { car, faces, person } from './people';
-import { cam, camUpdate, playScene, type Drawable } from './scene';
+import { cam, camUpdate, fmtClock, playScene, setClockOffset, visitorSpot, type Drawable } from './scene';
 
 const canvas = document.getElementById('cv') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d')!;
@@ -27,6 +27,7 @@ const perfNow = () => performance.now() / 1000;
 connect('renderer', (m) => {
   if (m.t === 'state') {
     clockOffset = m.city.serverNow - Date.now();
+    setClockOffset(clockOffset);
     trackRemovals(m.city);
     city = m.city;
   } else if (m.t === 'cutscene') {
@@ -186,6 +187,12 @@ function renderWorld(T: number, now: number) {
     const s = P(x, y);
     if (vis(s[0], s[1])) D.push({ k: x + y, f: () => person(x, y, { named: n.user, shirt: n.kind === 'share' ? '#5bbf73' : '#f2c14e', k: 0.95, walk: true }) });
   });
+  // visitors stay at the house they visit for a minute
+  for (const h of city?.houses ?? []) {
+    if (!h.visitor || fr.hideVisitorOf.has(h.id) || h.visitorUntil <= Date.now() + clockOffset) continue;
+    const [vx, vy] = visitorSpot(h), v = h.visitor, s = P(vx, vy);
+    if (vis(s[0], s[1])) D.push({ k: vx + vy, f: () => person(vx, vy, { named: v, shirt: '#b06ad9', k: 1.15, wave: Math.sin(R.t * 3 + vx) > 0.6 }) });
+  }
   D.push(...fr.actors);
   D.sort((a, b) => a.k - b.k);
   for (const d of D) d.f();
@@ -239,10 +246,22 @@ function frame() {
         const [sx, sy] = toScreen(...P(hx, hy, ht));
         if (sy > 400 && sy < 1100) tags.push({ x: sx, y: sy, text: (h.followed ? '⭐ @' : '@') + h.owner.name, gold: h.followed });
       }
+    for (const h of city.houses) {
+      const left = Math.ceil((h.visitorUntil - (Date.now() + clockOffset)) / 1000);
+      if (!h.visitor || left <= 0) continue;
+      // the same viewer can be on screen twice (e.g. spotlighted at home): take the face at the visit spot
+      const [vx, vy] = visitorSpot(h), foot = P(vx, vy);
+      const f = faces
+        .filter((q) => q.user !== 'PJ' && q.user.id === h.visitor!.id)
+        .sort((a, b) => Math.hypot(a.x - foot[0], a.y - foot[1]) - Math.hypot(b.x - foot[0], b.y - foot[1]))[0];
+      if (!f) continue;
+      const [sx, sy] = toScreen(f.x, f.y);
+      tags.push({ x: sx, y: sy - Math.max(16, f.r * R.Z * 1.08) - 26, text: `🏠 ${fmtClock(left)}`, gold: false });
+    }
     const zoneTags: { x: number; y: number; text: string }[] = [];
     for (let by = 0; by < NBY; by += 3)
       for (const [bx, text] of [[1, '🏘 Perumahan Rakyat'], [4, '🏡 Perumahan Cluster'], [7, '✨ Kawasan Elite']] as const) {
-        const [sx, sy] = toScreen(...P(bx * PER + 3, by * PER + 0.5, 2));
+        const [sx, sy] = toScreen(...P(ROAD_X[bx] + 1 + COL_LAND[bx] / 2, by * PER + 0.5, 2));
         if (sx > 60 && sx < 660 && sy > 420 && sy < 1100) zoneTags.push({ x: sx, y: sy, text });
       }
     drawHud({

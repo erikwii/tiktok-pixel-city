@@ -83,7 +83,10 @@ export class TikTokSource {
     this.set({ state: this.attempt ? 'reconnecting' : 'connecting', username, detail: undefined });
     const c = new TikTokLiveConnection(username, {
       processInitialData: false, // never replay old chat/gifts as new events
-      enableExtendedGiftInfo: true,
+      // The room gift list (enableExtendedGiftInfo / fetchAvailableGifts) needs a signed
+      // request that Euler Stream only offers on its paid Business plan. Gifts are
+      // recorded from the gift events themselves instead (they carry name + price).
+      enableExtendedGiftInfo: false,
       ...(this.signApiKey ? { signApiKey: this.signApiKey } : {}),
     });
     this.conn = c;
@@ -116,8 +119,7 @@ export class TikTokSource {
       this.attempt = 0;
       this.set({ state: 'live', roomId: st.roomId, detail: undefined });
       this.onLive();
-      const gifts = st.availableGifts ?? (await c.fetchAvailableGifts().catch(() => null));
-      if (gifts && gen === this.gen) b.importGiftList(gifts);
+
     } catch (err: any) {
       if (gen !== this.gen) return;
       const name = err?.constructor?.name ?? err?.name ?? '';

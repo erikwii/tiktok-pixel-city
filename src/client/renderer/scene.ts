@@ -1,5 +1,5 @@
 // Turns a server Cutscene into camera moves, house overrides, actors and effects.
-import { TIERS, THEME_LABEL, ZONE_LABEL } from '../../shared/config';
+import { CONFIG, TIERS, THEME_LABEL, ZONE_LABEL } from '../../shared/config';
 import { LOT_BY_ID, PER, civicBlock, footprint, type CivicId, type Lot } from '../../shared/map';
 import type { CityView, Cutscene, CutsceneHouse, HouseSnap, SeatView, UserRef } from '../../shared/protocol';
 import { P, R, backOut, boxC, clamp, ease, easeOut, lerp, mulberry, seg } from './draw';
@@ -8,6 +8,9 @@ import { car, person, truck } from './people';
 
 /* ---------------- camera ---------------- */
 export const cam = { x: 20, y: 20, z: 1.2 };
+/** serverNow - Date.now(), set by main */
+export let clockOffsetMs = 0;
+export const setClockOffset = (v: number) => (clockOffsetMs = v);
 let tw: { x0: number; y0: number; z0: number; x1: number; y1: number; z1: number; t0: number; dur: number } | null = null;
 export function camTo(x: number, y: number, z: number, now: number, dur = 1.2) {
   tw = { x0: cam.x, y0: cam.y, z0: cam.z, x1: x, y1: y, z1: z, t0: now, dur };
@@ -39,6 +42,8 @@ export interface SceneFrame {
   /** facilities to show as construction site during an opening cutscene */
   siteOverride: string | null;
   hideReserved: Set<string>;
+  /** houses whose ambient visitor is drawn by the cutscene instead */
+  hideVisitorOf: Set<string>;
   hud: SceneHud;
   focus: { x: number; y: number } | null;
 }
@@ -78,12 +83,9 @@ function addMayorCar(A: Drawable[], m: SeatView | null, s: HouseSnap, c: number)
   const w = clamp((c - 0.9) / 0.55), px = lerp(cx + 0.5, mx, w), py = lerp(ry - 0.3, my, w);
   A.push({ k: px + py + 0.02, f: () => mayorPerson(m, px, py, { walk: w > 0 && w < 1, wave: w >= 1 && Math.sin(R.t * 2) > 0.4 }) });
 }
-function addVisitor(A: Drawable[], city: CityView | null, houseId: string, s: HouseSnap) {
-  const v = city?.houses.find((h) => h.id === houseId)?.visitor;
-  if (!v) return;
-  const [x, y] = ownerAt(s);
-  A.push({ k: x + y - 0.4, f: () => person(x - 0.45, y + 0.3, { named: v, shirt: '#b06ad9', k: 1.15, wave: Math.sin(R.t * 3) > 0.6 }) });
-}
+/** Where a visitor stands at the house they visit. */
+export const visitorSpot = (s: HouseSnap) => { const [x, y] = ownerAt(s); return [x - 0.45, y + 0.3] as const; };
+export const fmtClock = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 const fmtCard = (s: HouseSnap) => `${s.tier === 0 ? 'Rumah Rakyat' : TIERS[s.tier].name + (s.theme ? ' · ' + THEME_LABEL[s.theme] : '')}`;
 
 /* ---------------- cutscene playback ---------------- */
@@ -91,17 +93,22 @@ let started = -1;
 
 /** `T` = seconds since the cutscene started (travel included). */
 export function playScene(cs: Cutscene | null, T: number, city: CityView | null, now: number): SceneFrame {
-  const fr: SceneFrame = { overrides: new Map(), extra: [], actors: [], fx: [], siteOverride: null, hideReserved: new Set(), focus: null, hud: { card: null, banner: null, bubble: null, chip: null, plaque: null } };
+  const fr: SceneFrame = { overrides: new Map(), extra: [], actors: [], fx: [], siteOverride: null, hideReserved: new Set(), hideVisitorOf: new Set(), focus: null, hud: { card: null, banner: null, bubble: null, chip: null, plaque: null } };
   if (!cs) return fr;
   const c = T - cs.travel, A = fr.actors, F = fr.fx, H = fr.hud, mayor = city?.politics.mayor ?? cs.mayor;
   const e: CutsceneHouse | undefined = cs.houses[0];
+  /** house timer counting down in real time (timers only run while live) */
+  const timer = () => {
+    const ms = Math.max(0, (cs.timerMs ?? 0) - (city?.live ? T * 1000 : 0));
+    return fmtClock(Math.ceil(ms / 1000));
+  };
 
   // camera cues (once per cutscene)
   const cues: [number, number, number, number][] = [];
   switch (cs.kind) {
-    case 'build': case 'like': case 'random': case 'renov': case 'paint': {
+    case 'build': case 'like': case 'random': case 'renov': case 'paint': case 'visit': {
       const ct = center(e.after);
-      cues.push([0, ct.x, ct.y, cs.kind === 'like' || cs.kind === 'random' ? zoomFor(ct.l) - 0.15 : zoomFor(ct.l)]);
+      cues.push([0, ct.x, ct.y, cs.kind === 'like' || cs.kind === 'random' || cs.kind === 'visit' ? zoomFor(ct.l) - 0.15 : zoomFor(ct.l)]);
       break;
     }
     case 'montage': {
@@ -150,11 +157,10 @@ export function playScene(cs: Cutscene | null, T: number, city: CityView | null,
       addOwner(A, e.after, e.owner, { wave: c < 1.2, cheer: c >= 4, jump: c >= 4 ? Math.abs(Math.sin(R.t * 10)) * 5 : 0 });
       const [mx, my] = mayorAt(e.after);
       addMayorPop(A, F, mayor, mx, my, c);
-      addVisitor(A, city, e.houseId, e.after);
       const ct = center(e.after);
       if (c >= 1 && c < 4) F.push(() => { const p = P(ct.x, ct.y + ct.f / 2, 0); dust(p[0], p[1]); });
       if (c >= 4) F.push(() => { const p = P(ct.x, ct.y, 50); confetti(p[0], p[1], c - 4); });
-      H.card = { badge: '🏗 PEMBANGUNAN', col: '#f29f3d', user: e.owner, sub: c < 1 ? 'Menyiapkan kavling…' : c < 4 ? `Membangun… ${Math.round(clamp((c - 1) / 3) * 100)}%` : `Rumah Rakyat · ⏳ ${cs.timerLabel ?? '5:00'}` };
+      H.card = { badge: '🏗 PEMBANGUNAN', col: '#f29f3d', user: e.owner, sub: c < 1 ? 'Menyiapkan kavling…' : c < 4 ? `Membangun… ${Math.round(clamp((c - 1) / 3) * 100)}%` : `Rumah Rakyat · ⏳ ${timer()}` };
       if (c >= 4) H.banner = { t: 'RUMAH JADI!', s: `@${e.owner.name} · Perumahan Rakyat`, c: c - 4 };
       if (c < 1.3) H.bubble = { user: e.owner, text: 'bangun 🏠' };
       break;
@@ -189,10 +195,10 @@ export function playScene(cs: Cutscene | null, T: number, city: CityView | null,
       if (c >= growAt && c < growAt + 1.6) { const a = center(e.after); F.push(() => { const p = P(a.x, a.y, 40); sparkle(p[0], p[1], c, 1.6); }); }
       if (c >= cheerAt) { const a = center(e.after); F.push(() => { const p = P(a.x, a.y, 70); confetti(p[0], p[1], c - cheerAt); }); }
       const zoneTo = ZONE_LABEL[lotOf(e.after).zone];
-      H.card = { badge: '⬆️ NAIK TIER', col: '#4fd1c5', user: e.owner, sub: c < growAt ? `${e.before ? fmtCard(e.before) : 'Rumah baru'} → ${zoneTo}…` : `${fmtCard(e.after)} · ⏳ ${cs.timerLabel ?? ''}` };
+      H.card = { badge: '⬆️ NAIK TIER', col: '#4fd1c5', user: e.owner, sub: c < growAt ? `${e.before ? fmtCard(e.before) : 'Rumah baru'} → ${zoneTo}…` : `${fmtCard(e.after)} · ⏳ ${timer()}` };
       if (cs.gift && c < 1.6) H.chip = { user: e.owner, text: `🎁 ${cs.gift.name}` };
       if (moved && c >= 1.2 && c < growAt) H.banner = { t: `NAIK KE ${zoneTo.toUpperCase()}`, s: `${e.before ? fmtCard(e.before) : ''} → ${TIERS[e.after.tier].name}`, c: c - 1.2 };
-      else if (c >= cheerAt) H.banner = { t: e.after.tier >= 2 ? `SELAMAT, ${TIERS[e.after.tier].name.toUpperCase()}!` : 'SELAMAT DATANG DI CLUSTER', s: `${e.after.theme ? THEME_LABEL[e.after.theme] : ''} · ⏳ ${cs.timerLabel ?? ''}`, c: c - cheerAt };
+      else if (c >= cheerAt) H.banner = { t: e.after.tier >= 2 ? `SELAMAT, ${TIERS[e.after.tier].name.toUpperCase()}!` : 'SELAMAT DATANG DI CLUSTER', s: `${e.after.theme ? THEME_LABEL[e.after.theme] : ''} · ⏳ ${timer()}`, c: c - cheerAt };
       break;
     }
     case 'renov': {
@@ -206,7 +212,7 @@ export function playScene(cs: Cutscene | null, T: number, city: CityView | null,
       if (c >= 3.4) F.push(() => { const p = P(ct.x, ct.y, 60); confetti(p[0], p[1], c - 3.4); });
       const from = e.before?.theme ? THEME_LABEL[e.before.theme] : '';
       const to = e.after.theme ? THEME_LABEL[e.after.theme] : '';
-      H.card = { badge: '🔨 RENOVASI', col: '#b06ad9', user: e.owner, sub: swapped ? `${fmtCard(e.after)} · ⏳ ${cs.timerLabel ?? ''} (reset)` : fmtCard(e.before ?? e.after) };
+      H.card = { badge: '🔨 RENOVASI', col: '#b06ad9', user: e.owner, sub: swapped ? `${fmtCard(e.after)} · ⏳ ${timer()} (reset)` : fmtCard(e.before ?? e.after) };
       if (cs.gift && c < 1.4) H.chip = { user: e.owner, text: `🎁 ${cs.gift.name}` };
       if (c >= 2.4) H.banner = { t: 'RENOVASI SELESAI', s: `${from} → ${to} · timer di-reset`, c: c - 2.4 };
       break;
@@ -233,14 +239,28 @@ export function playScene(cs: Cutscene | null, T: number, city: CityView | null,
       if (done) H.banner = { t: `CAT BARU: ${pt.name.toUpperCase()}!`, s: `Rumah @${e.owner.name}`, c: c - 2.8 };
       break;
     }
+    case 'visit': {
+      // visitor walks in from the street (0–1.6) → both wave · comment bubble · 1-minute countdown starts
+      const v = cs.visitor!, [vx, vy] = visitorSpot(e.after), ct = center(e.after);
+      const street = Math.ceil((ct.l.y + ct.f) / PER) * PER + 0.3, w = clamp(c / 1.6);
+      const px = lerp(vx - 1.2, vx, w), py = lerp(street, vy, easeOut(w));
+      fr.hideVisitorOf.add(e.houseId);
+      A.push({ k: px + py, f: () => person(px, py, { named: v, shirt: '#b06ad9', k: 1.2, walk: w < 1, wave: w >= 1 && Math.sin(R.t * 3) > 0 }) });
+      addOwner(A, e.after, e.owner, { wave: c > 1.2 && c < 3, cheer: c >= 3 && c < 3.8 });
+      if (c >= 1.6 && c < 3) F.push(() => { const p = P(ct.x, ct.y, 70 + ct.f * 10); hearts(p[0], p[1], c - 1.6); });
+      const left = Math.max(0, Math.ceil((city?.houses.find((h) => h.id === e.houseId)?.visitorUntil ?? 0) / 1000 - (Date.now() + clockOffsetMs) / 1000));
+      H.card = { badge: '🏠 KUNJUNGAN', col: '#b06ad9', user: v, sub: `ke rumah @${e.owner.name} · ⏳ ${fmtClock(Math.min(CONFIG.visitSec, left || CONFIG.visitSec))}` };
+      if (cs.comment && c >= 1.6) H.bubble = { user: v, text: cs.comment };
+      if (c >= 1.6 && c < 3.6) H.banner = { t: 'ADA TAMU!', s: `@${v.name} bertamu ke @${e.owner.name}`, c: c - 1.6 };
+      break;
+    }
     case 'like': case 'random': {
       addOwner(A, e.after, e.owner, { wave: c > 2.6 && c < 3.6, shirt: '#f28c38' });
       addMayorCar(A, mayor, e.after, c);
-      addVisitor(A, city, e.houseId, e.after);
       if (cs.kind === 'like' && c < 3) { const ct = center(e.after); F.push(() => { const p = P(ct.x, ct.y, 70 + ct.f * 10); hearts(p[0], p[1], c); }); }
       H.card = cs.kind === 'like'
-        ? { badge: '❤️ 100 LIKE', col: '#ef4f7a', user: e.owner, sub: `${fmtCard(e.after)} · ⏳ ${cs.timerLabel ?? ''}` }
-        : { badge: '🎲 SOROTAN ACAK', col: '#5b8def', user: e.owner, sub: `${fmtCard(e.after)} · ⏳ ${cs.timerLabel ?? ''}` };
+        ? { badge: '❤️ 100 LIKE', col: '#ef4f7a', user: e.owner, sub: `${fmtCard(e.after)} · ⏳ ${timer()}` }
+        : { badge: '🎲 SOROTAN ACAK', col: '#5b8def', user: e.owner, sub: `${fmtCard(e.after)} · ⏳ ${timer()}` };
       if (cs.comment && c >= 1.4) H.bubble = { user: e.owner, text: cs.comment };
       break;
     }

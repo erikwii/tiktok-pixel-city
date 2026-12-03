@@ -214,6 +214,28 @@ describe('director', () => {
     expect(s.g.queue.some((q) => q.kind === 'paint')).toBe(false);
   });
 
+  it('a visit waits in the spotlight queue, then the visitor stays for one minute', () => {
+    const s = setup();
+    s.send({ type: 'comment', user: s.u('a'), text: 'bangun' });
+    s.until('build');
+    s.send({ type: 'comment', user: s.u('b'), text: 'kunjungi @a' });
+    const h = () => s.g.view().houses.find((x) => x.owner.id === 'a')!;
+    expect(h().visitor).toBeNull();
+    expect(s.g.view().queue.like.map((u) => u.id)).toEqual(['b']);
+    const cs = s.until('visit');
+    expect(cs.visitor?.id).toBe('b');
+    expect(h().visitor?.id).toBe('b');
+    expect(h().visitorUntil - s.t).toBeGreaterThan(59_000);
+    s.advance(62);
+    expect(h().visitor).toBeNull();
+  });
+
+  it('cutscenes carry the house timer so the renderer can count it down', () => {
+    const s = setup();
+    s.send({ type: 'comment', user: s.u('a'), text: 'bangun' });
+    expect(s.until('build').timerMs).toBe(5 * 60_000);
+  });
+
   it('falls back to random spotlights when the queue is empty', () => {
     const s = setup();
     s.send({ type: 'comment', user: s.u('a'), text: 'bangun' });

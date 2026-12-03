@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { THEMES, tierForCoins, type Theme, type Tier } from '../../shared/config';
 import type { GiftDef } from '../../shared/protocol';
+import { avatarAllowed } from './normalize';
 
 export interface CatalogEntry {
   id: string;
@@ -84,6 +85,7 @@ export class GiftCatalog {
       id,
       name: o?.name ?? e?.name ?? `Gift ${id}`,
       coins,
+      image: e?.image && avatarAllowed(e.image) ? '/avatar?u=' + encodeURIComponent(e.image) : undefined,
       tier: o?.tier ?? tierForCoins(Math.max(1, coins)),
       theme: o?.theme ?? autoTheme(id),
     };
